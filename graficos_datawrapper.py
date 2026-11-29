@@ -241,6 +241,36 @@ def tabla_productos(datos):
                    extra={"data": {"column-format": {"Partida": {"type": "text", "ignore": False}}}})
 
 
+def precio_cantidad(datos):
+    """Índices 2011 = 100 del valor exportado, las toneladas y el precio promedio por tonelada."""
+    p = pd.read_csv(Path(datos) / "productos_4_digitos.csv", dtype={"PRODUCTO": str}, keep_default_na=False, na_values=[""],
+                    encoding="utf-8-sig")
+    e = p[p["OPERACION"] == "EXPORTACION"]
+    t = e.groupby("AÑO").agg(USD=("TOTAL_USD", "sum"), KG=("PESO_NETO_KG", "sum"), MESES=("MESES", "max"))
+    t = t[t["MESES"] == 12]
+    t["USD_TON"] = t["USD"] / (t["KG"] / 1000)
+    b = t.iloc[0]
+    w = pd.DataFrame({"Año": t.index.astype(str), "Valor en dólares": (100 * t["USD"] / b["USD"]).round(1).values,
+                      "Toneladas": (100 * t["KG"] / b["KG"]).round(1).values,
+                      "Precio por tonelada": (100 * t["USD_TON"] / b["USD_TON"]).round(1).values})
+    guardar(t.reset_index().assign(VALOR_MILL_USD=lambda d: (d["USD"] / 1e6).round(1), MILES_TON=lambda d: (d["KG"] / 1e6).round(0),
+                                   USD_POR_TON=lambda d: d["USD_TON"].round(1))[["AÑO", "VALOR_MILL_USD", "MILES_TON", "USD_POR_TON"]],
+            "precio_cantidad")
+    u = w.iloc[-1]
+    return grafico("precio_cantidad", "d3-lines",
+                   f"Paraguay vende {u['Valor en dólares'] - 100:.0f}% más que en {t.index[0]}, sobre todo porque vende más toneladas "
+                   f"({u['Toneladas'] - 100:.0f}% más) y no tanto porque vende más caro ({u['Precio por tonelada'] - 100:.0f}% más)", w,
+                   {"intro": f"Exportaciones de Paraguay, índice {t.index[0]} = 100. El valor en dólares es las toneladas por el precio "
+                             "promedio de cada tonelada. Pasá el mouse para ver cada año.", "number-format": "0.[0]"},
+                   {"custom-colors": {"Valor en dólares": "#774d78", "Toneladas": "#5e8f88", "Precio por tonelada": "#c9a6cb"},
+                    "lines": {"Valor en dólares": {"width": "style2"}, "Toneladas": {"width": "style2"},
+                              "Precio por tonelada": {"width": "style2"}},
+                    "labeling": "right", "label-colors": True, "label-margin": 140, "y-grid-format": "0", "tooltip-number-format": "0.[0]",
+                    "x-tick-format": "YYYY", "tooltip-x-format": "YYYY", "interpolation": "linear", "baseline-value": 100},
+                   "Años completos. En 2022 la sequía bajó las toneladas, pero los precios altos de la soja sostuvieron el valor. "
+                   "El precio por tonelada es un promedio de todos los productos: sube también si se venden más productos caros.")
+
+
 if __name__ == "__main__":
     mapa(sys.argv[1])
     flechas(sys.argv[1])
@@ -248,3 +278,4 @@ if __name__ == "__main__":
     ahorro(sys.argv[1])
     concentracion(sys.argv[1])
     tabla_productos(sys.argv[1])
+    precio_cantidad(sys.argv[1])
