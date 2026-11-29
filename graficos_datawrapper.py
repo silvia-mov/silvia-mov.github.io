@@ -974,6 +974,104 @@ def gravedad(datos):
                    extra={"axes": {"x": "Esperable (mill. USD por año)", "y": "Le vende Paraguay (mill. USD por año)", "labels": "País"}})
 
 
+GRUPOS_GRAVEDAD = {"Carne bovina": ["0201", "0202", "0206"], "Complejo sojero": ["1201", "1507", "2304"],
+                   "Cereales": ["1001", "1005", "1006"], "Cables eléctricos": ["8544"]}
+
+
+def comtrade_espejo(sa4, anios=(2022, 2023, 2024)):
+    """Lo que todos los países declaran haberle exportado a cada país (datos «espejo» de UN Comtrade, con la clave de suscripción
+    que el proxy agrega). Sirve también para los países que no informan sus importaciones, como Rusia desde 2022 o Taiwán."""
+    import time
+    h = {"Ocp-Apim-Subscription-Key": os.environ.get("COMTRADE_KEY", "proxy-injected")}
+    filas = []
+    for anio in anios:
+        for cmd in sa4:
+            for intento in range(4):
+                r = requests.get("https://comtradeapi.un.org/data/v1/get/C/A/HS", headers=h, timeout=300,
+                                 params={"period": anio, "partner2Code": "0", "motCode": "0", "customsCode": "C00", "cmdCode": cmd,
+                                         "flowCode": "X", "includeDesc": "false"})
+                if r.status_code == 200:
+                    break
+                time.sleep(10)
+            r.raise_for_status()
+            filas += [{"EXPORTADOR": x["reporterCode"], "IMPORTADOR": x["partnerCode"], "AÑO": x["refYear"], "SA4": x["cmdCode"],
+                       "VALOR": x["primaryValue"]} for x in r.json().get("data", []) if x["partnerCode"] != 0]
+            time.sleep(2)
+    f = pd.DataFrame(filas)
+    otros = {842: "USA", 251: "FRA", 579: "NOR", 757: "CHE", 699: "IND", 490: "TWN", 711: "ZAF", 381: "ITA"}
+    f["ISO3"] = [otros.get(n) or getattr(pycountry.countries.get(numeric=f"{n:03d}"), "alpha_3", None) for n in f["IMPORTADOR"]]
+    return f.dropna(subset=["ISO3"])
+
+
+def gravedad_sectores(datos):
+    """Modelo de gravedad por sector: el mismo de gravedad(), con el mercado de cada país medido por lo que importa de ese
+    sector (espejo de Comtrade). Se prueba en tres versiones; un país se destaca solo si el resultado es parecido en las tres."""
+    import numpy as np
+    import statsmodels.api as sm
+    g = pd.read_csv(SALIDA / "gravedad_paraguay.csv").set_index("ISO3")
+    inv = {k: n for n, l in GRUPOS_GRAVEDAD.items() for k in l}
+    esp = comtrade_espejo(list(inv))
+    esp["GRUPO"] = esp["SA4"].astype(str).str.zfill(4).map(inv)
+    guardar(esp, "comtrade_espejo_sectores")
+    M = esp.groupby(["ISO3", "GRUPO", "AÑO"])["VALOR"].sum().groupby(["ISO3", "GRUPO"]).mean().unstack()
+    x = exportaciones_dnit(range(2022, 2025), cols=("AÑO", "SE_CUENTA", "PAIS ORIGEN", "PAIS PROCEDENCIA/DESTINO", "POSICION", "FOB DOLAR"))
+    x["GRUPO"] = x["SA6"].str[:4].map(inv)
+    x = x.dropna(subset=["GRUPO"])
+    x["ISO3"] = [getattr(pycountry.countries.get(alpha_2=i), "alpha_3", None) for i in codigo_pais(x["PAIS PROCEDENCIA/DESTINO"])]
+    X = (x.groupby(["ISO3", "GRUPO"])["FOB DOLAR"].sum() / 3).unstack().fillna(0)
+    salida = []
+    for grupo in GRUPOS_GRAVEDAD:
+        d = g[["PAIS", "DIST_KM", "FRONTERA", "IDIOMA_ESPANOL"]].join(M[grupo].rename("MERCADO_USD"), how="inner").dropna()
+        d = d[d["MERCADO_USD"] > 0]
+        d["PARAGUAY_LE_VENDE_USD"] = X.reindex(d.index)[grupo].fillna(0) if grupo in X else 0
+        Z = sm.add_constant(pd.DataFrame({"lnM": np.log(d["MERCADO_USD"]), "lnD": np.log(d["DIST_KM"]),
+                                          "FRONTERA": d["FRONTERA"], "IDIOMA": d["IDIOMA_ESPANOL"]}))
+        y = d["PARAGUAY_LE_VENDE_USD"]
+        p1 = sm.GLM(y, Z, family=sm.families.Poisson()).fit().predict(Z)
+        p2 = sm.GLM(y, Z[["const", "lnM", "lnD"]], family=sm.families.Poisson()).fit().predict(Z[["const", "lnM", "lnD"]])
+        s_ = ~d.index.isin(["ARG", "BRA"])
+        p3 = sm.GLM(y[s_], Z[s_], family=sm.families.Poisson()).fit().predict(Z)
+        r = pd.DataFrame({"R1": y / p1, "R2": y / p2, "R3": y / p3})
+        lo, hi = r.min(axis=1), r.max(axis=1)
+        d = d.assign(GRUPO=grupo, ESPERABLE_USD=p1, REAL_SOBRE_ESPERABLE=y / p1, MIN_VERSIONES=lo, MAX_VERSIONES=hi,
+                     ROBUSTO=((hi < 0.5) | (lo > 2)), POSITIVOS=int((y > 0).sum()))
+        salida.append(d.reset_index())
+    t = pd.concat(salida)
+    guardar(t, "gravedad_paraguay_sectores")
+    return t
+
+
+def gravedad_carne(datos):
+    t = gravedad_sectores(datos)
+    c = t[t["GRUPO"] == "Carne bovina"].set_index("PAIS")
+    v = c[(c["ESPERABLE_USD"] >= 3e6) | (c["PARAGUAY_LE_VENDE_USD"] >= 3e6)]
+    w = pd.DataFrame({"País": v.index, "Esperable (mill. USD por año)": (v["ESPERABLE_USD"] / 1e6).round(1).values,
+                      "Le vende Paraguay (mill. USD por año)": (v["PARAGUAY_LE_VENDE_USD"] / 1e6).clip(lower=0.1).round(1).values,
+                      "Real / esperable": v["REAL_SOBRE_ESPERABLE"].round(2).values})
+    pct = lambda n: f"{100 * c.loc[n, 'REAL_SOBRE_ESPERABLE']:.0f}%"
+    veces = lambda n: f"{c.loc[n, 'REAL_SOBRE_ESPERABLE']:.0f}"
+    return grafico("gravedad_carne", "d3-scatter-plot",
+                   f"Carne bovina: Taiwán y Rusia compran {veces('Taiwán')} y {veces('Rusia')} veces lo esperable; Estados Unidos, el "
+                   f"{pct('Estados Unidos')}, y China, Japón, Corea del Sur y México, nada",
+                   w, {"intro": "Lo mismo que el modelo general, solo para la carne bovina y sus menudos (promedio 2022–2024, escala "
+                                "logarítmica). Horizontal: lo que Paraguay «debería» venderle a cada país según cuánta carne compra ese país al "
+                                "mundo y la distancia. Vertical: lo que le vende de verdad.",
+                       "number-format": "0,0.[0]", "source-name": "DNIT (exportaciones de origen paraguayo) y UN Comtrade (lo que cada "
+                       "país compra de carne, según lo que declaran los que le venden), cálculo propio"},
+                   {"x-axis": {"log": True}, "y-axis": {"log": True}, "base-color": "#774d78", "show-color-key": False,
+                    "fixed-size": 6, "size": "fixed", "opacity": 0.75, "outlines": True, "auto-labels": False,
+                    "add-labels": ["Chile", "Taiwán", "Rusia", "Israel", "Brasil", "Estados Unidos", "China", "Japón", "Corea del Sur",
+                                   "México", "Hong Kong", "Italia", "Países Bajos"],
+                    "custom-lines": "0.1,0.1,10000,10000 @color:#888 @width:1 @dashed",
+                    "tooltip": {"title": "{{ pais }}", "enabled": True, "sticky": True,
+                                "body": "Le vende Paraguay: USD {{ le_vende_paraguay_mill_usd_por_ano }} mill.<br>"
+                                        "Esperable: USD {{ esperable_mill_usd_por_ano }} mill.<br>Real / esperable: {{ real_esperable }}"}},
+                   "Partidas 0201, 0202 y 0206. Los resultados son casi iguales en tres versiones del modelo. Los países en 0,1 no le "
+                   "compraron nada a Paraguay. El modelo no mide permisos sanitarios ni relaciones diplomáticas (Paraguay no tiene "
+                   "relaciones con China), que explican buena parte de esas diferencias.",
+                   extra={"axes": {"x": "Esperable (mill. USD por año)", "y": "Le vende Paraguay (mill. USD por año)", "labels": "País"}})
+
+
 if __name__ == "__main__":
     mapa(sys.argv[1])
     flechas(sys.argv[1])
@@ -995,3 +1093,4 @@ if __name__ == "__main__":
     reparto_aranceles(sys.argv[1])
     apertura(sys.argv[1])
     gravedad(sys.argv[1])
+    gravedad_carne(sys.argv[1])
