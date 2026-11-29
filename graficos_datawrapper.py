@@ -271,6 +271,102 @@ def precio_cantidad(datos):
                    "El precio por tonelada es un promedio de todos los productos: sube también si se venden más productos caros.")
 
 
+SECCIONES = [(1, 5, "Animales y carne"), (6, 14, "Productos vegetales"), (15, 15, "Grasas y aceites"), (16, 24, "Alimentos, bebidas y tabaco"),
+             (25, 27, "Minerales y combustibles"), (28, 38, "Químicos"), (39, 40, "Plástico y caucho"), (41, 43, "Cueros"),
+             (44, 46, "Madera"), (47, 49, "Papel"), (50, 63, "Textiles y prendas"), (64, 67, "Calzado"), (68, 70, "Piedra, vidrio y cerámica"),
+             (71, 71, "Piedras y metales preciosos"), (72, 83, "Metales"), (84, 85, "Máquinas y aparatos eléctricos"), (86, 89, "Vehículos"),
+             (90, 92, "Instrumentos"), (93, 93, "Armas"), (94, 96, "Muebles y otros"), (97, 97, "Arte")]
+SOCIOS5 = [("Chile", "chile", "ace35", "CHILE"), ("Bolivia", "bolivia", "ace36", "BOLIVIA"), ("Perú", "peru", "ace58", "PERU"),
+           ("Ecuador", "ecuador", "ace59", "ECUADOR"), ("Colombia", "colombia", "ace72", "COLOMBIA")]
+TEXTOS = Path(__file__).resolve().parent.parent / "textos-acuerdos-paraguay"
+
+
+def seccion(cap):
+    return next(n for a, b, n in SECCIONES if a <= cap <= b)
+
+
+def aranceles_por_sector(datos):
+    raiz = Path(datos).resolve().parent.parent
+    filas = {}
+    for nombre, arch, carpeta, _ in SOCIOS5:
+        t = pd.read_csv(TEXTOS / "docs" / carpeta / "tablas" / f"aranceles_{arch}_omc.csv", encoding="utf-8-sig", dtype={"SA_6_DIGITOS": str})
+        col = [c for c in t.columns if c.startswith("NMF")][0]
+        t["NMF"] = pd.to_numeric(t[col], errors="coerce")
+        t["SEC"] = t["SA_6_DIGITOS"].str[:2].astype(int).map(seccion)
+        filas[nombre] = t.groupby("SEC")["NMF"].mean()
+    w = pd.DataFrame(filas)
+    x = pd.concat([pd.read_excel(raiz / "salidas" / "dnit_anual" / f"DNIT_{a}_exportacion.xlsx", sheet_name="Datos", engine="calamine",
+                                 usecols=["SE_CUENTA", "PAIS ORIGEN", "PAIS PROCEDENCIA/DESTINO", "POSICION", "FOB DOLAR"]) for a in (2023, 2024, 2025)])
+    x = x[(x["SE_CUENTA"] == "SI") & x["PAIS ORIGEN"].isin(["PARAGUAY", "PY - PARAGUAY"])
+          & x["PAIS PROCEDENCIA/DESTINO"].str.replace(r"^[A-Z]{2} - ", "", regex=True).isin([c for *_, c in SOCIOS5])]
+    x["SEC"] = x["POSICION"].str[:2].astype(int).map(seccion)
+    vende = x.groupby("SEC")["FOB DOLAR"].sum() / 3 / 1e6
+    orden = [n for *_, n in SECCIONES]
+    w = w.reindex(orden).round(1)
+    w.insert(0, "Paraguay les vende (mill. USD por año)", vende.reindex(orden).fillna(0).round(1))
+    w = w.reset_index().rename(columns={"SEC": "Sector", "index": "Sector"})
+    guardar(w, "aranceles_por_sector")
+    top = w.sort_values("Paraguay les vende (mill. USD por año)", ascending=False).iloc[0]
+    tasas = top[[n for n, *_ in SOCIOS5]].astype(float)
+    titulo = (f"En {top['Sector'].lower()}, lo que más les vende Paraguay, el arancel para quien no tiene acuerdo va de "
+              f"{tasas.min():.0f}% en {tasas.idxmin()} a {tasas.max():.0f}% en {tasas.idxmax()}")
+    return grafico("aranceles_sector", "tables", titulo, w,
+                   {"intro": "Arancel general (NMF) promedio que cobra cada socio a los países sin acuerdo, por sector, y cuánto le vende "
+                             "Paraguay a esos cinco socios por año (promedio 2023–2025). Con los acuerdos, Paraguay entra con 0% en casi "
+                             "todo: cuanto más oscura la celda, más vale la preferencia.", "number-format": "0.[0]",
+                    "source-name": "OMC (arancel NMF aplicado 2026) y DNIT (exportaciones 2023–2025), cálculo propio",
+                    "source-url": "https://silvia-mov.github.io/textos-acuerdos-paraguay/"},
+                   {"searchable": False, "perPage": 25, "sortTable": True, "sortBy": "Paraguay les vende (mill. USD por año)",
+                    "sortDirection": "desc", "markdown": False,
+                    "heatmap": {"enabled": True, "mode": "continuous", "stops": "equidistant", "stopCount": 5,
+                                "colors": [{"color": "#f3eef3", "position": 0}, {"color": "#af8eb1", "position": 0.5},
+                                           {"color": "#4f3050", "position": 1}],
+                                "rangeMin": "0", "rangeMax": "30", "hideValues": False},
+                    "columns": {**{n: {"heatmap": {"enabled": True}, "format": "0.[0]", "append": "%"} for n, *_ in SOCIOS5},
+                                "Paraguay les vende (mill. USD por año)": {"heatmap": {"enabled": False}, "format": "0,0.[0]",
+                                                                          "showAsBar": True, "barColor": "#5e8f88", "barColorNegative": False},
+                                "Sector": {"heatmap": {"enabled": False}}}},
+                   "Promedio simple de las subpartidas de 6 dígitos de cada sector. En Ecuador, los aranceles específicos (por kilo o por "
+                   "par) están convertidos a porcentaje por la OMC y pueden pasar de 100%.")
+
+
+def competidores(datos):
+    sys.path.insert(0, str(TEXTOS / "python"))
+    import aranceles as A   # noqa: E402
+    mostrar = ["Unión Europea", "Estados Unidos", "China", "México", "Reino Unido", "EFTA", "Corea del Sur", "Japón", "Canadá", "India"]
+    filas = []
+    for nombre, arch, carpeta, _ in [s for s in SOCIOS5 if s[0] in ("Chile", "Colombia", "Ecuador")]:
+        t = pd.read_csv(TEXTOS / "docs" / carpeta / "tablas" / f"aranceles_{arch}_omc.csv", encoding="utf-8-sig")
+        col = [c for c in t.columns if c.startswith("NMF")][0]
+        nmf = pd.to_numeric(t[col], errors="coerce").mean()
+        d = pd.read_csv(TEXTOS / "python" / "datos" / "omc" / f"{arch}_preferenciales.csv").drop_duplicates("duty_scheme_name")
+        pref = {A.nombre_es(n, nombre): v for n, v in zip(d["duty_scheme_name"], d["simple_average"])}
+        fila = {"Mercado": nombre, "Sin acuerdo (arancel general)": round(nmf, 1)}
+        fila.update({k: round(pref[k], 2) for k in mostrar if k in pref})
+        filas.append(fila)
+    w = pd.DataFrame(filas).set_index("Mercado").T
+    w = w.reindex(["Sin acuerdo (arancel general)"] + [k for k in mostrar if k in w.index])
+    w.index.name = "Quién paga"
+    w = w.reset_index()
+    guardar(w, "competidores_con_preferencia")
+    cols = [c for c in w.columns if c != "Quién paga"]
+    return grafico("competidores", "tables",
+                   "Paraguay no entra solo: la Unión Europea, Estados Unidos, China o México también pagan casi 0% en Chile, Colombia y Ecuador",
+                   w, {"intro": "Arancel promedio que paga cada país gracias a sus propios acuerdos con Chile, Colombia y Ecuador, frente al "
+                                "arancel general que paga quien no tiene acuerdo (primera fila). Paraguay, con sus acuerdos de la ALADI, entra "
+                                "con 0% en casi todo: su ventaja es frente a los que pagan el arancel general, no frente a estos.",
+                                "number-format": "0.[00]", "source-name": "OMC, Tariff & Trade Data, indicadores de aranceles preferenciales (2026)",
+                                "source-url": "https://silvia-mov.github.io/textos-acuerdos-paraguay/"},
+                   {"searchable": False, "perPage": 20, "sortTable": False, "markdown": False,
+                    "heatmap": {"enabled": True, "mode": "continuous", "stops": "equidistant", "stopCount": 5,
+                                "colors": [{"color": "#f3eef3", "position": 0}, {"color": "#af8eb1", "position": 0.5},
+                                           {"color": "#4f3050", "position": 1}], "rangeMin": "0", "rangeMax": "14", "hideValues": False},
+                    "columns": {**{c: {"heatmap": {"enabled": True}, "format": "0.[00]", "append": "%"} for c in cols},
+                                "Quién paga": {"heatmap": {"enabled": False}}}},
+                   "Promedios simples. Celda vacía: la OMC no registra un acuerdo de ese país con ese mercado (la base no incluye los "
+                   "acuerdos del MERCOSUR ni todos los acuerdos de cada país).")
+
+
 if __name__ == "__main__":
     mapa(sys.argv[1])
     flechas(sys.argv[1])
@@ -279,3 +375,5 @@ if __name__ == "__main__":
     concentracion(sys.argv[1])
     tabla_productos(sys.argv[1])
     precio_cantidad(sys.argv[1])
+    aranceles_por_sector(sys.argv[1])
+    competidores(sys.argv[1])
