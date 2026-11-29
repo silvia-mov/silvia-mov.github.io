@@ -373,7 +373,7 @@ SOCIOS_ARANCEL = [("CHILE", "Chile", "chile", "ace35"), ("BOLIVIA", "Bolivia", "
 
 
 def exportaciones_dnit(anios, cols=("AÑO", "SE_CUENTA", "PAIS ORIGEN", "PAIS PROCEDENCIA/DESTINO", "POSICION", "ACUERDO", "FOB DOLAR")):
-    x = pd.concat([pd.read_excel(DNIT / f"DNIT_{a}_exportacion.xlsx", usecols=list(cols)) for a in anios])
+    x = pd.concat([pd.read_excel(DNIT / f"DNIT_{a}_exportacion.xlsx", usecols=list(cols), engine="calamine") for a in anios])
     x = x[(x["SE_CUENTA"] == "SI") & x["PAIS ORIGEN"].isin(["PARAGUAY", "PY - PARAGUAY"])].copy()   # solo mercadería paraguaya
     x["PAIS"] = x["PAIS PROCEDENCIA/DESTINO"].str.replace(r"^[A-Z]{2} - ", "", regex=True)
     x["SA6"] = x["POSICION"].str.replace(".", "", regex=False).str[:6]
@@ -503,6 +503,159 @@ def salto_falso(datos):
     return c1, c2
 
 
+COMERCIO = RAIZ.parent / "comercio-exterior-paraguay-dnit-mic"
+ATLAS = Path(os.environ.get("ATLAS_CSV", "/home/user/datos_atlas/hs92_country_year.csv"))
+
+
+def codigo_pais(serie):
+    sys.path.insert(0, str(COMERCIO / "python"))
+    import procesar_despachos as P   # noqa: E402
+    return P.codigo_pais(serie.astype(str))
+
+
+def nombre_iso2(c):
+    p = pycountry.countries.get(alpha_2=c)
+    return nombre_es(p.alpha_3) if p else c
+
+
+def importaciones_dnit(anios):
+    x = pd.concat([pd.read_excel(DNIT / f"DNIT_{a}_importacion.xlsx", engine="calamine",
+                                 usecols=["AÑO", "SE_CUENTA", "PAIS ORIGEN", "POSICION", "KILO NETO", "FOB DOLAR"]) for a in anios])
+    x = x[x["SE_CUENTA"] == "SI"].copy()
+    x["SA6"] = x["POSICION"].str.replace(".", "", regex=False).str[:6]
+    return x
+
+
+def orientacion(datos):
+    """Orientación geográfica (Porto 2023, sección 2.2): crecimiento de lo que Paraguay le vende a cada socio frente al
+    crecimiento de lo que ese socio compra al mundo, 2012–2014 contra 2022–2024."""
+    x = exportaciones_dnit(range(2012, 2025), cols=("AÑO", "SE_CUENTA", "PAIS ORIGEN", "PAIS PROCEDENCIA/DESTINO", "POSICION", "FOB DOLAR"))
+    x["ISO2"] = codigo_pais(x["PAIS PROCEDENCIA/DESTINO"])
+    X = x.groupby(["AÑO", "ISO2"])["FOB DOLAR"].sum().unstack(0).fillna(0)
+    d = pd.DataFrame({"XA": X[[2012, 2013, 2014]].mean(axis=1), "XB": X[[2022, 2023, 2024]].mean(axis=1)})
+    d = d[d["XB"] > 0].sort_values("XB", ascending=False).head(25)
+    at = pd.read_csv(ATLAS)
+    m = lambda a, b: at[at["year"].between(a, b)].groupby("country_iso3_code")["import_value"].mean()
+    iso3 = [pycountry.countries.get(alpha_2=c).alpha_3 for c in d.index]
+    d["MA"], d["MB"] = m(2012, 2014).reindex(iso3).values, m(2022, 2024).reindex(iso3).values
+    r = pd.DataFrame({"Socio": [nombre_es(c) for c in iso3],
+                      "Crecimiento de lo que compra al mundo (% anual)": (100 * ((d["MB"] / d["MA"]) ** 0.1 - 1)).round(1).values,
+                      "Crecimiento de lo que le vende Paraguay (% anual)": (100 * ((d["XB"] / d["XA"]) ** 0.1 - 1)).round(1).values,
+                      "Le vende Paraguay (mill. USD por año, 2022–2024)": (d["XB"] / 1e6).round(1).values})
+    r["Paraguay"] = ["Gana lugar" if y > x_ else "Pierde lugar" for x_, y in zip(r.iloc[:, 1], r.iloc[:, 2])]
+    guardar(r, "orientacion_geografica")
+    cx, cy = r.columns[1], r.columns[2]
+    return grafico("orientacion", "d3-scatter-plot",
+                   "Paraguay ganó lugar en Argentina, Brasil y Chile, mercados que casi no crecieron, y lo perdió en Vietnam, el que más creció",
+                   r, {"intro": "Los 25 países que más le compran a Paraguay. Cada círculo compara cuánto creció por año, entre 2012–2014 y "
+                                "2022–2024, lo que le vende Paraguay (vertical) con lo que ese país le compra a todo el mundo (horizontal). "
+                                "Arriba de la diagonal, Paraguay <b>gana lugar</b> en ese mercado; abajo, lo <b>pierde</b>.",
+                       "number-format": "0.[0]", "source-name": "DNIT (exportaciones de origen paraguayo) y Atlas of Economic Complexity, "
+                       "Harvard Growth Lab (importaciones de cada país), cálculo propio"},
+                   {"x-axis": {"range": ["-5", "12"], "ticks": [], "log": False}, "y-axis": {"range": ["-15", "40"], "ticks": [], "log": False},
+                    "size": "dynamic", "max-size": 45, "fixed-size": 5, "responsive-symbol-size": True,
+                    "base-color": "#774d78", "show-color-key": False,
+                    "add-labels": ["Argentina", "Brasil", "Chile", "Uruguay", "Rusia", "Vietnam", "Taiwán", "Estados Unidos", "Singapur"],
+                    "auto-labels": False, "label-format": "", "opacity": 0.75, "outlines": True,
+                    "regression": False, "custom-lines": "-5,-5,12,12 @color:#888 @width:1 @dashed",
+                    "tooltip": {"body": "Compra al mundo: {{ crecimiento_de_lo_que_compra_al_mundo_anual }}% por año<br>"
+                                        "Le compra a Paraguay: {{ crecimiento_de_lo_que_le_vende_paraguay_anual }}% por año<br>"
+                                        "USD {{ le_vende_paraguay_mill_usd_por_ano_20222024 }} mill. por año",
+                                "title": "{{ socio }}", "sticky": True, "enabled": True}},
+                   "Crecimiento anual promedio entre los promedios de 2012–2014 y 2022–2024. Lo de Argentina incluye la soja que se "
+                   "procesa allá y la electricidad.",
+                   extra={"axes": {"x": cx, "y": cy, "size": r.columns[3], "labels": "Socio"}})
+
+
+def solapamiento(datos):
+    """Comercio solapado (índice de Grubel y Lloyd; Porto 2023, sección 2.4): qué parte del comercio con cada socio es comprar y
+    vender productos del mismo código a 6 dígitos."""
+    x = exportaciones_dnit(list(range(2011, 2014)) + list(range(2023, 2026)))
+    m = importaciones_dnit(list(range(2011, 2014)) + list(range(2023, 2026)))
+    x["ISO2"], m["ISO2"] = codigo_pais(x["PAIS PROCEDENCIA/DESTINO"]), codigo_pais(m["PAIS ORIGEN"])
+    for t in (x, m):
+        t["P"] = t["AÑO"].map(lambda a: "2011–2013" if a <= 2013 else "2023–2025")
+    j = pd.concat([x.groupby(["P", "ISO2", "SA6"])["FOB DOLAR"].sum().rename("X"),
+                   m.groupby(["P", "ISO2", "SA6"])["FOB DOLAR"].sum().rename("M")], axis=1).fillna(0)
+    j["DIF"], j["SUMA"] = (j["X"] - j["M"]).abs(), j["X"] + j["M"]
+    g = j.groupby(["P", "ISO2"])[["DIF", "SUMA", "X", "M"]].sum()
+    g["GL"] = 100 * (1 - g["DIF"] / g["SUMA"])
+    gl = g["GL"].unstack(0)
+    top = g.loc["2023–2025"].sort_values("SUMA", ascending=False).head(15).index
+    d = pd.DataFrame({"Socio": [nombre_iso2(c) for c in top], "2011–2013": gl.loc[top, "2011–2013"].round(1).values,
+                      "2023–2025": gl.loc[top, "2023–2025"].round(1).values,
+                      "Comercio total 2023–2025 (mill. USD por año)": (g.loc["2023–2025"].loc[top, "SUMA"] / 3e6).round(0).values})
+    guardar(d, "comercio_solapado_por_socio")
+    b = d.set_index("Socio")
+    return grafico("solapamiento", "d3-arrow-plot",
+                   f"Paraguay casi nunca compra y vende lo mismo con un socio; solo con Brasil crece ese ida y vuelta, del "
+                   f"{b.loc['Brasil', '2011–2013']:.1f}% al {b.loc['Brasil', '2023–2025']:.1f}%".replace(".", ","),
+                   d[["Socio", "2011–2013", "2023–2025"]],
+                   {"intro": "Comercio solapado (índice de Grubel y Lloyd): parte del comercio con cada socio en la que Paraguay le vende y le "
+                             "compra el mismo producto. 0% = vende unas cosas y compra otras; 100% = compra y vende lo mismo en igual monto. "
+                             "Los 15 socios con más comercio.",
+                    "number-format": "0.[0]", "number-append": "%",
+                    "source-name": "DNIT, exportaciones de origen paraguayo e importaciones por país de origen (cálculo propio)"},
+                   {"range-extent": "custom", "custom-range": ["0", "9"], "x-grid-format": "0%", "show-color-key": True,
+                    "range-value-labels": "both", "label-first-range": True, "base-color": "#5e8f88", "thick": True, "sort-ranges": True},
+                   "Productos a 6 dígitos del Sistema Armonizado, promedios de tres años. Con Brasil, el ida y vuelta viene sobre todo de "
+                   "la maquila (autopartes, cables, textiles).")
+
+
+def terminos_intercambio(datos):
+    """Términos de intercambio (Porto 2023, sección 2.5): índice de precios por kilo de lo exportado sobre el de lo importado,
+    encadenado (Fisher) a 6 dígitos, 2011 = 100."""
+    import numpy as np
+    x = exportaciones_dnit(range(2011, 2026), cols=("AÑO", "SE_CUENTA", "PAIS ORIGEN", "PAIS PROCEDENCIA/DESTINO", "POSICION", "KILO NETO", "FOB DOLAR"))
+    m = importaciones_dnit(range(2011, 2026))
+
+    def tabla(t, n):
+        t = t.assign(C=t["POSICION"].str.replace(".", "", regex=False).str[:n])
+        g = t.groupby(["AÑO", "C"])[["FOB DOLAR", "KILO NETO"]].sum()
+        g = g[(g["KILO NETO"] > 0) & (g["FOB DOLAR"] > 0)]
+        g["P"] = g["FOB DOLAR"] / g["KILO NETO"]
+        return g
+
+    def eslabon(g, a0, a1):
+        j = g.loc[a0].join(g.loc[a1], lsuffix="0", rsuffix="1", how="inner")
+        r = j["P1"] / j["P0"]
+        j = j[(r > 0.2) & (r < 5)]   # se descartan saltos de precio por kilo de más de 5 veces (errores de unidad)
+        las = (j["P1"] * j["KILO NETO0"]).sum() / (j["P0"] * j["KILO NETO0"]).sum()
+        paa = (j["P1"] * j["KILO NETO1"]).sum() / (j["P0"] * j["KILO NETO1"]).sum()
+        return np.sqrt(las * paa), j["FOB DOLAR1"].sum() / g.loc[a1]["FOB DOLAR"].sum()
+
+    def indice(t):
+        g6, g4 = tabla(t, 6), tabla(t, 4)
+        v = [100.0]
+        for a in range(2012, 2026):
+            f, cob = eslabon(g6, a - 1, a)
+            if cob < 0.9:   # año con cambio de nomenclatura: el eslabón se hace a 4 dígitos
+                f, cob = eslabon(g4, a - 1, a)
+            v.append(v[-1] * f)
+        return pd.Series(v, index=range(2011, 2026))
+
+    d = pd.DataFrame({"Precio de lo que vende": indice(x), "Precio de lo que compra": indice(m)})
+    d["Términos de intercambio"] = 100 * d.iloc[:, 0] / d.iloc[:, 1]
+    d = d.round(1).rename_axis("Año").reset_index()
+    guardar(d, "terminos_de_intercambio")
+    u = d.iloc[-1]
+    w = d.copy()
+    w["Año"] = w["Año"].astype(str)
+    return grafico("terminos", "d3-lines",
+                   f"Con lo que vende, Paraguay compra hoy {100 - u['Términos de intercambio']:.0f}% menos que en 2011",
+                   w, {"intro": "Índices de precios por kilo, 2011 = 100. Los <b>términos de intercambio</b> dividen el precio de lo que vende "
+                                "Paraguay por el de lo que compra: debajo de 100, cada tonelada exportada alcanza para comprar menos que en 2011.",
+                       "number-format": "0.[0]", "source-name": "DNIT, despachos de exportación (origen paraguayo) e importación (cálculo propio)"},
+                   {"labeling": "right", "custom-colors": {"Precio de lo que vende": "#5e8f88", "Precio de lo que compra": "#c9b3ca",
+                                                           "Términos de intercambio": "#774d78"},
+                    "lines": {"Términos de intercambio": {"width": "style1"}, "Precio de lo que vende": {"width": "style2"},
+                              "Precio de lo que compra": {"width": "style2"}},
+                    "y-grid-format": "0", "tooltip-number-format": "0.[0]", "interpolation": "linear",
+                    "custom-range-y": ["60", "130"]},
+                   "Índice de Fisher encadenado con precios por kilo a 6 dígitos (en 2012, año de cambio de nomenclatura, a 4 dígitos). "
+                   "Es una aproximación: el precio por kilo mezcla cambios de precio y de calidad.")
+
+
 if __name__ == "__main__":
     mapa(sys.argv[1])
     flechas(sys.argv[1])
@@ -516,3 +669,6 @@ if __name__ == "__main__":
     arancel_ponderado(sys.argv[1])
     margenes(sys.argv[1])
     salto_falso(sys.argv[1])
+    orientacion(sys.argv[1])
+    solapamiento(sys.argv[1])
+    terminos_intercambio(sys.argv[1])
