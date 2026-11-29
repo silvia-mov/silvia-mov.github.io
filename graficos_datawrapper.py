@@ -1060,13 +1060,14 @@ def gravedad_carne(datos):
                        "país compra de carne, según lo que declaran los que le venden), cálculo propio"},
                    {"x-axis": {"log": True}, "y-axis": {"log": True}, "base-color": "#774d78", "show-color-key": False,
                     "fixed-size": 6, "size": "fixed", "opacity": 0.75, "outlines": True, "auto-labels": False,
-                    "add-labels": ["Chile", "Taiwán", "Rusia", "Israel", "Brasil", "Estados Unidos", "China", "Japón", "Corea del Sur",
+                    "add-labels": ["Taiwán", "Rusia", "Israel", "Brasil", "Estados Unidos", "China", "Corea del Sur",
                                    "México", "Hong Kong", "Italia", "Países Bajos"],
                     "custom-lines": "0.1,0.1,10000,10000 @color:#888 @width:1 @dashed",
                     "tooltip": {"title": "{{ pais }}", "enabled": True, "sticky": True,
                                 "body": "Le vende Paraguay: USD {{ le_vende_paraguay_mill_usd_por_ano }} mill.<br>"
                                         "Esperable: USD {{ esperable_mill_usd_por_ano }} mill.<br>Real / esperable: {{ real_esperable }}"}},
-                   "Partidas 0201, 0202 y 0206. Los resultados son casi iguales en tres versiones del modelo. Los países en 0,1 no le "
+                   "Partidas 0201, 0202 y 0206. Chile, el mayor comprador, es el círculo de arriba a la derecha (1,6 veces lo esperable). "
+                   "Los resultados son casi iguales en tres versiones del modelo. Los países en 0,1 no le "
                    "compraron nada a Paraguay. El modelo no mide permisos sanitarios ni relaciones diplomáticas (Paraguay no tiene "
                    "relaciones con China), que explican buena parte de esas diferencias.",
                    extra={"axes": {"x": "Esperable (mill. USD por año)", "y": "Le vende Paraguay (mill. USD por año)", "labels": "País"}})
