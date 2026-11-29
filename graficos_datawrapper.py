@@ -877,6 +877,37 @@ def reparto_aranceles(datos):
                    "no rebajan.")
 
 
+def apertura(datos):
+    """Apertura comercial (Porto 2023, sección 2.1): exportaciones más importaciones de bienes y servicios sobre el PIB,
+    indicador NE.TRD.GNFS.ZS del Banco Mundial."""
+    paises = ["PRY", "ARG", "BRA", "URY", "BOL", "CHL", "PER", "COL", "ECU", "MEX", "LCN", "WLD"]
+    r = requests.get(f"https://api.worldbank.org/v2/country/{';'.join(paises)}/indicator/NE.TRD.GNFS.ZS",
+                     params={"format": "json", "date": "2000:2025", "per_page": 2000}, timeout=60).json()
+    d = pd.DataFrame([{"ISO3": x["countryiso3code"] or x["country"]["id"], "AÑO": int(x["date"]), "APERTURA_PCT_PIB": x["value"]}
+                      for x in r[1]]).dropna()
+    nombres = {"LCN": "América Latina y el Caribe", "WLD": "Mundo"}
+    d["PAIS"] = [nombres.get(c) or nombre_es(c) for c in d["ISO3"]]
+    guardar(d.sort_values(["ISO3", "AÑO"]), "apertura_comercial")
+    anio = int(d.groupby("AÑO")["ISO3"].nunique().loc[lambda v: v == len(paises)].index.max())
+    a = d[d["AÑO"] == anio].sort_values("APERTURA_PCT_PIB", ascending=False)
+    w = pd.DataFrame({"País": a["PAIS"], f"Comercio / PIB {anio}": a["APERTURA_PCT_PIB"].round(1)})
+    b = a.set_index("ISO3")["APERTURA_PCT_PIB"]
+    colores = {n: "#c9b3ca" for n in w["País"]}
+    colores.update({"Paraguay": "#774d78", "América Latina y el Caribe": "#9aa5a3", "Mundo": "#9aa5a3"})
+    return grafico("apertura", "d3-bars",
+                   f"El comercio de Paraguay equivale al {b['PRY']:.0f}% de su PIB: más del doble que en Brasil y casi el triple que en "
+                   f"Argentina",
+                   w, {"intro": f"Exportaciones más importaciones de bienes y servicios, como porcentaje del producto interno bruto, {anio}. "
+                                "Cuanto más alto, más pesa el comercio exterior en la economía.",
+                       "number-format": "0", "number-append": "%",
+                       "source-name": "Banco Mundial, Indicadores del Desarrollo Mundial (NE.TRD.GNFS.ZS)",
+                       "source-url": "https://data.worldbank.org/indicator/NE.TRD.GNFS.ZS"},
+                   {"custom-colors": colores, "sort-bars": False, "show-value-labels": True, "value-label-format": "0%",
+                    "thick": False, "background": False},
+                   "En Paraguay pesa mucho la electricidad de Itaipú y Yacyretá que se vende a Brasil y Argentina, y las importaciones "
+                   "que se reexportan. Un país grande, como Brasil, comercia menos en proporción porque produce y consume más adentro.")
+
+
 if __name__ == "__main__":
     mapa(sys.argv[1])
     flechas(sys.argv[1])
@@ -896,3 +927,4 @@ if __name__ == "__main__":
     ventaja_competidores(sys.argv[1])
     ranking_productos(sys.argv[1])
     reparto_aranceles(sys.argv[1])
+    apertura(sys.argv[1])
