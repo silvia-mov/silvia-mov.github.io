@@ -904,8 +904,10 @@ def apertura(datos):
                        "source-url": "https://data.worldbank.org/indicator/NE.TRD.GNFS.ZS"},
                    {"custom-colors": colores, "sort-bars": False, "show-value-labels": True, "value-label-format": "0%",
                     "thick": False, "background": False},
-                   "En Paraguay pesa mucho la electricidad de Itaipú y Yacyretá que se vende a Brasil y Argentina, y las importaciones "
-                   "que se reexportan. Un país grande, como Brasil, comercia menos en proporción porque produce y consume más adentro.")
+                   "Incluye servicios. En Paraguay cuentan también la electricidad de Itaipú y Yacyretá que se vende a Brasil y Argentina "
+                   "(11% de las exportaciones de bienes en 2024, según el BCP) y las reexportaciones, mercadería importada que se "
+                   "vuelve a vender. Un país grande, como Brasil, comercia menos en proporción porque produce y consume más adentro. "
+                   "América Latina y Mundo son promedios del Banco Mundial.")
 
 
 if __name__ == "__main__":
