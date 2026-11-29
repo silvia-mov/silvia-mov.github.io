@@ -656,6 +656,118 @@ def terminos_intercambio(datos):
                    "Es una aproximación: el precio por kilo mezcla cambios de precio y de calidad.")
 
 
+UE27 = "AUT BEL BGR HRV CYP CZE DNK EST FIN FRA DEU GRC HUN IRL ITA LVA LTU LUX MLT NLD POL PRT ROU SVK SVN ESP SWE".split()
+EFTA = ["CHE", "NOR", "ISL", "LIE"]
+MERCOSUR = ["ARG", "BRA", "URY", "PRY"]
+# Socios de cada mercado con acuerdo: esquema de la OMC (se usa su promedio) o 0 si es un acuerdo que la base de la OMC no trae
+# pero que ya libera casi todo (MERCOSUR, Comunidad Andina, ALADI, Estados Unidos y Unión Europea con Chile, etc.).
+ACUERDOS_COMPETIDORES = {
+    "Chile": {"esquemas": {"Australia": ["AUS"], "EFTA - Chile": EFTA, "Chile - China": ["CHN"], "Guatemala": ["GTM"], "India": ["IND"],
+                           "Japan": ["JPN"], "Nicaragua": ["NIC"], "Honduras": ["HND"], "Türkiye": ["TUR"], "Peru - Chile": ["PER"],
+                           "Thailand": ["THA"], "Chile - Colombia": ["COL"], "Korea": ["KOR"], "Hong Kong": ["HKG"], "Indonesia": ["IDN"],
+                           "Malaysia": ["MYS"], "Panama": ["PAN"], "Pacific Alliance": ["MEX"], "United Kingdom": ["GBR"], "Viet Nam": ["VNM"],
+                           "CPTPP": ["CAN", "NZL", "SGP", "BRN"]},
+              "cero": MERCOSUR + ["USA", "ECU", "VEN"] + UE27},
+    "Colombia": {"esquemas": {"Mexico": ["MEX"], "Canada": ["CAN"], "EFTA - Colombia": EFTA, "United States": ["USA"], "EU- Colombia": UE27,
+                              "Costa Rica": ["CRI"], "Chile - Colombia": ["CHL"], "Pacific Alliance": ["PER"], "Korea": ["KOR"],
+                              "Northern Triangle": ["SLV", "GTM", "HND"], "Israel": ["ISR"], "United Kingdom": ["GBR"]},
+                 "cero": MERCOSUR + ["BOL", "ECU"]},
+    "Ecuador": {"esquemas": {"Accession of Ecuador": UE27, "El Salvador": ["SLV"], "EFTA - Ecuador": EFTA, "Ecuador - Mexico": ["MEX"],
+                             "United Kingdom": ["GBR"]},
+                "cero": MERCOSUR + ["BOL", "COL", "PER", "CHL"]},
+}
+COMTRADE_COD = {"Chile": 152, "Colombia": 170, "Ecuador": 218}
+
+
+def comtrade_importaciones(reporter, sa6, periodos="2023,2024"):
+    """Importaciones del mercado por país de origen (UN Comtrade, consulta pública sin clave), de a 12 productos por consulta."""
+    import time
+    filas = []
+    for per, i in [(p, i) for p in periodos.split(",") for i in range(0, len(sa6), 12)]:
+        url = (f"https://comtradeapi.un.org/public/v1/preview/C/A/HS?reporterCode={reporter}&period={per}"
+               f"&cmdCode={','.join(sa6[i:i + 12])}&flowCode=M&includeDesc=false")
+        for intento in range(5):
+            r = requests.get(url, timeout=90)
+            if r.status_code == 200:
+                break
+            time.sleep(6 * (intento + 1))
+        r.raise_for_status()
+        d = r.json()["data"]
+        if len(d) >= 500:
+            raise RuntimeError("Comtrade cortó la respuesta en 500 filas: bajar el tamaño del grupo")
+        filas += [{"PERIODO": x["period"], "SA6": x["cmdCode"], "ORIGEN": x["partnerISO"] if "partnerISO" in x else x["partnerCode"],
+                   "COD": x["partnerCode"], "VALOR": x["primaryValue"]} for x in d if x["partner2Code"] == 0 and x["motCode"] == 0]
+        time.sleep(4)
+    return pd.DataFrame(filas)
+
+
+def ventaja_competidores(datos):
+    """Margen preferencial relativo (Fugazza y Nicita 2011; Porto 2023, sección 3.3): cuánto menos arancel paga Paraguay que los
+    demás países que le venden lo mismo a ese mercado, ponderado por lo que vende Paraguay."""
+    sys.path.insert(0, str(TEXTOS / "python"))
+    import aranceles as A   # noqa: E402
+    x = exportaciones_dnit((2023, 2024, 2025))
+    codigos = {c.numeric.lstrip("0"): c.alpha_3 for c in pycountry.countries}
+    filas, crudo = [], []
+    for nombre, arch, carpeta in (("Chile", "chile", "ace35"), ("Colombia", "colombia", "ace72"), ("Ecuador", "ecuador", "ace59")):
+        t = pd.read_csv(TEXTOS / "docs" / carpeta / "tablas" / f"aranceles_{arch}_omc.csv", encoding="utf-8-sig", dtype={"SA_6_DIGITOS": str})
+        col = [c for c in t.columns if c.startswith("NMF")][0]
+        nmf = pd.to_numeric(t.set_index("SA_6_DIGITOS")[col], errors="coerce")
+        e = x[x["PAIS"] == nombre.upper()].groupby("SA6")["FOB DOLAR"].sum().sort_values(ascending=False)
+        e = e[e.index.isin(nmf.dropna().index)]
+        e = e[(e.cumsum() / e.sum()).shift(fill_value=0) < 0.95]          # productos que suman el 95% de lo que vende Paraguay
+        ct = comtrade_importaciones(COMTRADE_COD[nombre], list(e.index))
+        ct["ISO3"] = ct["COD"].astype(str).map(codigos)
+        ct = ct[ct["COD"] != 0].dropna(subset=["ISO3"])
+        crudo.append(ct.assign(MERCADO=nombre))
+        # arancel de cada competidor en cada producto
+        prefs = pd.read_csv(TEXTOS / "python" / "datos" / "omc" / f"{arch}_preferenciales.csv").drop_duplicates("duty_scheme_name")
+        factor = {}
+        for clave, paises in ACUERDOS_COMPETIDORES[nombre]["esquemas"].items():
+            fila = prefs[prefs["duty_scheme_name"].str.contains(clave, regex=False)]
+            if len(fila):
+                for iso in paises:
+                    factor[iso] = float(fila["simple_average"].iloc[0]) / nmf.mean()
+        for iso in ACUERDOS_COMPETIDORES[nombre]["cero"]:
+            factor[iso] = 0.0
+        ct = ct[ct["ISO3"] != "PRY"]
+        ct["NMF"] = ct["SA6"].map(nmf)
+        ct["ARANCEL"] = ct["NMF"] * ct["ISO3"].map(factor).fillna(1.0)
+        g = ct.groupby("SA6").apply(lambda d: pd.Series({"T_COMP": (d["ARANCEL"] * d["VALOR"]).sum() / d["VALOR"].sum(),
+                                                          "SIN_ACUERDO": d.loc[d["ARANCEL"] == d["NMF"], "VALOR"].sum() / d["VALOR"].sum()}),
+                                    include_groups=False)
+        j = pd.DataFrame({"FOB": e}).join(g).join(nmf.rename("NMF")).dropna()
+        w = j["FOB"] / j["FOB"].sum()
+        filas.append({"MERCADO": nombre, "PRODUCTOS_SA6": len(j), "VENDIDO_MILL_USD_ANIO": round(j["FOB"].sum() / 3e6, 1),
+                      "MARGEN_SI_TODOS_PAGARAN_NMF_PP": round((w * j["NMF"]).sum(), 2),
+                      "MARGEN_FRENTE_A_COMPETIDORES_PP": round((w * j["T_COMP"]).sum(), 2),
+                      "PCT_COMPETIDORES_SIN_ACUERDO": round(100 * (w * j["SIN_ACUERDO"]).sum(), 1)})
+    d = pd.DataFrame(filas)
+    guardar(d, "ventaja_frente_a_competidores")
+    guardar(pd.concat(crudo)[["MERCADO", "PERIODO", "SA6", "ISO3", "VALOR"]], "comtrade_importaciones_competidores")
+    w = d.rename(columns={"MERCADO": "Mercado", "MARGEN_SI_TODOS_PAGARAN_NMF_PP": "Si todos pagaran el arancel general",
+                          "MARGEN_FRENTE_A_COMPETIDORES_PP": "Frente a los que le venden de verdad"})[
+        ["Mercado", "Si todos pagaran el arancel general", "Frente a los que le venden de verdad"]].round(1)
+    b = d.set_index("MERCADO")
+    num = lambda v: f"{v:.1f}".replace(".", ",")
+    grafico("ventaja_competidores", "d3-arrow-plot",
+            f"La ventaja de Paraguay se achica frente a quienes le venden lo mismo: en Chile pasa de {num(b.loc['Chile', 'MARGEN_SI_TODOS_PAGARAN_NMF_PP'])} "
+            f"a {num(b.loc['Chile', 'MARGEN_FRENTE_A_COMPETIDORES_PP'])} puntos, porque Brasil, Argentina y Uruguay también entran con 0%",
+            w, {"intro": "Cuántos puntos de arancel menos paga Paraguay que sus competidores, en los productos que le vende a cada mercado. "
+                         "La flecha va de la ventaja <b>si todos los demás pagaran el arancel general</b> a la ventaja <b>frente a los países "
+                         "que de verdad le venden esos productos</b> (margen preferencial relativo).",
+                "number-format": "0.[0]", "number-append": " pp",
+                "source-name": "DNIT (exportaciones 2023–2025), UN Comtrade (importaciones de cada mercado 2023–2024) y OMC (aranceles 2026), cálculo propio",
+                "source-url": "https://silvia-mov.github.io/textos-acuerdos-paraguay/"},
+            {"range-extent": "custom", "custom-range": ["0", "20"], "show-color-key": True, "range-value-labels": "both",
+             "label-first-range": True, "base-color": "#774d78", "thick": True},
+            "Productos a 6 dígitos que suman el 95% de lo que Paraguay le vende a cada mercado, ponderados por ese valor. Arancel de "
+            "cada competidor: el general (NMF) si no tiene acuerdo; si tiene, el promedio de su acuerdo según la OMC, o 0% en los "
+            "acuerdos que esa base no trae y ya liberan casi todo (MERCOSUR, Comunidad Andina, Estados Unidos y Unión Europea con "
+            "Chile). Se supone que Paraguay entra con 0%. Perú y Bolivia no están: la OMC no publica sus aranceles preferenciales.")
+    return d, w
+
+
 if __name__ == "__main__":
     mapa(sys.argv[1])
     flechas(sys.argv[1])
@@ -672,3 +784,4 @@ if __name__ == "__main__":
     orientacion(sys.argv[1])
     solapamiento(sys.argv[1])
     terminos_intercambio(sys.argv[1])
+    ventaja_competidores(sys.argv[1])
