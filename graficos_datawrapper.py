@@ -910,6 +910,70 @@ def apertura(datos):
                    "América Latina y Mundo son promedios del Banco Mundial.")
 
 
+def gravedad(datos):
+    """Modelo de gravedad (Porto 2023, capítulo 4): cuánto le «debería» vender Paraguay a cada país según el tamaño de su
+    mercado, la distancia, la frontera y el idioma (Poisson, PPML, Santos Silva y Tenreyro 2006), y cuánto le vende de verdad.
+    Un solo exportador: sirve para comparar mercados, no para medir el efecto de los acuerdos."""
+    import numpy as np
+    import statsmodels.api as sm
+    x = exportaciones_dnit(range(2022, 2025), cols=("AÑO", "SE_CUENTA", "PAIS ORIGEN", "PAIS PROCEDENCIA/DESTINO", "POSICION", "FOB DOLAR"))
+    x["ISO2"] = codigo_pais(x["PAIS PROCEDENCIA/DESTINO"])
+    X = x.groupby("ISO2")["FOB DOLAR"].sum() / 3
+    X.index = [getattr(pycountry.countries.get(alpha_2=i), "alpha_3", None) for i in X.index]
+    X = X[X.index.notna()].groupby(level=0).sum()
+    at = pd.read_csv(ATLAS)
+    M = at[at["year"].between(2022, 2024)].groupby("country_iso3_code")["import_value"].mean()
+    r = requests.get("https://api.worldbank.org/v2/country", params={"format": "json", "per_page": 400}, timeout=60).json()
+    c = pd.DataFrame([{"ISO3": z["id"], "LAT": float(z["latitude"]), "LON": float(z["longitude"])} for z in r[1] if z["latitude"]]).set_index("ISO3")
+    c.loc["TWN"] = [25.03, 121.56]                                    # Taipéi (el Banco Mundial no lista a Taiwán)
+    lat0, lon0 = np.radians(c.loc["PRY"])
+    la, lo = np.radians(c["LAT"]), np.radians(c["LON"])
+    c["DIST_KM"] = 6371 * 2 * np.arcsin(np.sqrt(np.sin((la - lat0) / 2) ** 2 + np.cos(la) * np.cos(lat0) * np.sin((lo - lon0) / 2) ** 2))
+    d = pd.DataFrame({"IMPORTA_MUNDO_USD": M}).join(c[["DIST_KM"]], how="inner").drop(index="PRY", errors="ignore")
+    d = d[d["IMPORTA_MUNDO_USD"] > 0]
+    d["PARAGUAY_LE_VENDE_USD"] = X.reindex(d.index).fillna(0)
+    d["FRONTERA"] = d.index.isin(["ARG", "BRA", "BOL"]).astype(int)
+    espanol = "ARG BOL CHL COL CRI CUB DOM ECU SLV GTM HND MEX NIC PAN PER ESP URY VEN GNQ PRI".split()
+    d["IDIOMA_ESPANOL"] = d.index.isin(espanol).astype(int)
+    Z = sm.add_constant(pd.DataFrame({"lnM": np.log(d["IMPORTA_MUNDO_USD"]), "lnD": np.log(d["DIST_KM"]),
+                                      "FRONTERA": d["FRONTERA"], "IDIOMA": d["IDIOMA_ESPANOL"]}))
+    m = sm.GLM(d["PARAGUAY_LE_VENDE_USD"], Z, family=sm.families.Poisson()).fit(cov_type="HC1")
+    d["ESPERABLE_USD"] = m.predict(Z)
+    d["REAL_SOBRE_ESPERABLE"] = d["PARAGUAY_LE_VENDE_USD"] / d["ESPERABLE_USD"]
+    d["PAIS"] = [nombre_es(i) for i in d.index]
+    guardar(d.rename_axis("ISO3").reset_index(), "gravedad_paraguay")
+    guardar(pd.DataFrame({"VARIABLE": m.params.index, "COEFICIENTE": m.params.values.round(3), "EE_ROBUSTO": m.bse.values.round(3),
+                          "P": m.pvalues.values.round(4)}), "gravedad_paraguay_coeficientes")
+    v = d[(d["ESPERABLE_USD"] >= 5e6) | (d["PARAGUAY_LE_VENDE_USD"] >= 5e6)]
+    w = pd.DataFrame({"País": v["PAIS"], "Esperable (mill. USD por año)": (v["ESPERABLE_USD"] / 1e6).round(1),
+                      "Le vende Paraguay (mill. USD por año)": (v["PARAGUAY_LE_VENDE_USD"] / 1e6).clip(lower=0.1).round(1),
+                      "Real / esperable": v["REAL_SOBRE_ESPERABLE"].round(2)})
+    b = d.set_index("PAIS")
+    pct = lambda n: f"{100 * b.loc[n, 'REAL_SOBRE_ESPERABLE']:.0f}%"
+    return grafico("gravedad", "d3-scatter-plot",
+                   f"México, Perú y Colombia le compran a Paraguay entre el {pct('México')} y el {pct('Colombia')} de lo esperable por "
+                   f"su tamaño y su distancia; Taiwán, Rusia e Israel, muchas veces más",
+                   w, {"intro": "Cada círculo es un país (promedio 2022–2024, escala logarítmica). Horizontal: lo que Paraguay «debería» "
+                                "venderle según un <b>modelo de gravedad</b> (tamaño de su mercado, distancia a Asunción, frontera e idioma). "
+                                "Vertical: lo que le vende de verdad. Arriba de la diagonal, Paraguay vende más de lo esperable; abajo, menos.",
+                       "number-format": "0,0.[0]", "source-name": "DNIT (exportaciones de origen paraguayo), Atlas of Economic Complexity "
+                       "(importaciones de cada país) y Banco Mundial (coordenadas de las capitales), cálculo propio"},
+                   {"x-axis": {"range": ["0.5", "10000"], "log": True, "ticks": ["1", "10", "100", "1000", "10000"]}, "y-axis": {"range": ["0.1", "10000"], "log": True, "ticks": ["0.1", "1", "10", "100", "1000", "10000"]},
+                    "base-color": "#774d78", "show-color-key": False, "fixed-size": 6, "size": "fixed", "opacity": 0.75,
+                    "outlines": True, "auto-labels": False,
+                    "add-labels": ["Brasil", "Chile", "Estados Unidos", "México", "Perú", "Colombia", "Taiwán", "Rusia",
+                                   "Israel", "Países Bajos", "China", "Uruguay"],
+                    "custom-lines": "0.5,0.5,10000,10000 @color:#888 @width:1 @dashed",
+                    "tooltip": {"title": "{{ pais }}", "enabled": True, "sticky": True,
+                                "body": "Le vende Paraguay: USD {{ le_vende_paraguay_mill_usd_por_ano }} mill.<br>"
+                                        "Esperable: USD {{ esperable_mill_usd_por_ano }} mill.<br>Real / esperable: {{ real_esperable }}"}},
+                   "Modelo de Poisson (PPML) con los 205 países con datos, incluidos los que no le compran nada a Paraguay. Es una "
+                   "referencia, no una meta: no mide aranceles, cupos ni permisos sanitarios, que explican buena parte de las "
+                   "diferencias (por ejemplo, la carne paraguaya no entra a China). Los países lejos de la diagonal lo están con distintas "
+                   "versiones del modelo; Bolivia y España no, por eso no se destacan. Los países en 0,1 no le compraron nada a Paraguay.",
+                   extra={"axes": {"x": "Esperable (mill. USD por año)", "y": "Le vende Paraguay (mill. USD por año)", "labels": "País"}})
+
+
 if __name__ == "__main__":
     mapa(sys.argv[1])
     flechas(sys.argv[1])
@@ -930,3 +994,4 @@ if __name__ == "__main__":
     ranking_productos(sys.argv[1])
     reparto_aranceles(sys.argv[1])
     apertura(sys.argv[1])
+    gravedad(sys.argv[1])
