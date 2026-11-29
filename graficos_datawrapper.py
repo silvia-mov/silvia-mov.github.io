@@ -731,16 +731,26 @@ def ventaja_competidores(datos):
         for iso in ACUERDOS_COMPETIDORES[nombre]["cero"]:
             factor[iso] = 0.0
         ct = ct[ct["ISO3"] != "PRY"]
+        # arancel fijo que paga Paraguay: 0% salvo los productos que Ecuador congeló por el artículo 24 del ACE 59
+        # (preferencia fija del Apéndice 3.7; tabla de python/franja_precios.py del repositorio de textos)
+        t_py = pd.Series(0.0, index=nmf.index)
+        if nombre == "Ecuador":
+            cg = pd.read_csv(TEXTOS / "docs" / "ace59" / "tablas" / "ecuador_a_paraguay_preferencias_congeladas.csv",
+                             dtype={"SA6_APROX": str}).dropna(subset=["PREFERENCIA_FIJA_PCT"])
+            pref = cg.groupby("SA6_APROX")["PREFERENCIA_FIJA_PCT"].mean()
+            comun = pref.index.intersection(nmf.index)
+            t_py.loc[comun] = nmf.loc[comun] * (1 - pref.loc[comun] / 100)
         ct["NMF"] = ct["SA6"].map(nmf)
         ct["ARANCEL"] = ct["NMF"] * ct["ISO3"].map(factor).fillna(1.0)
         g = ct.groupby("SA6").apply(lambda d: pd.Series({"T_COMP": (d["ARANCEL"] * d["VALOR"]).sum() / d["VALOR"].sum(),
                                                           "SIN_ACUERDO": d.loc[d["ARANCEL"] == d["NMF"], "VALOR"].sum() / d["VALOR"].sum()}),
                                     include_groups=False)
-        j = pd.DataFrame({"FOB": e}).join(g).join(nmf.rename("NMF")).dropna()
+        j = pd.DataFrame({"FOB": e}).join(g).join(nmf.rename("NMF")).dropna().join(t_py.rename("T_PY"))
         w = j["FOB"] / j["FOB"].sum()
         filas.append({"MERCADO": nombre, "PRODUCTOS_SA6": len(j), "VENDIDO_MILL_USD_ANIO": round(j["FOB"].sum() / 3e6, 1),
-                      "MARGEN_SI_TODOS_PAGARAN_NMF_PP": round((w * j["NMF"]).sum(), 2),
-                      "MARGEN_FRENTE_A_COMPETIDORES_PP": round((w * j["T_COMP"]).sum(), 2),
+                      "MARGEN_SI_TODOS_PAGARAN_NMF_PP": round((w * (j["NMF"] - j["T_PY"])).sum(), 2),
+                      "MARGEN_FRENTE_A_COMPETIDORES_PP": round((w * (j["T_COMP"] - j["T_PY"])).sum(), 2),
+                      "PCT_VENTAS_CON_PREFERENCIA_PARCIAL": round(100 * (w * (j["T_PY"] > 0)).sum(), 1),
                       "PCT_COMPETIDORES_SIN_ACUERDO": round(100 * (w * j["SIN_ACUERDO"]).sum(), 1)})
     d = pd.DataFrame(filas)
     guardar(d, "ventaja_frente_a_competidores")
@@ -764,7 +774,10 @@ def ventaja_competidores(datos):
             "Productos a 6 dígitos que suman el 95% de lo que Paraguay le vende a cada mercado, ponderados por ese valor. Arancel de "
             "cada competidor: el general (NMF) si no tiene acuerdo; si tiene, el promedio de su acuerdo según la OMC, o 0% en los "
             "acuerdos que esa base no trae y ya liberan casi todo (MERCOSUR, Comunidad Andina, Estados Unidos y Unión Europea con "
-            "Chile). Se supone que Paraguay entra con 0%. Perú y Bolivia no están: la OMC no publica sus aranceles preferenciales.")
+            "Chile). Paraguay entra con 0%, salvo en Ecuador en los productos que quedaron con preferencia fija por el artículo 24 "
+            "del ACE 59 (por ejemplo, almidón de maíz 0% y algunas prendas 40%). Solo arancel fijo: en Colombia y Ecuador no incluye "
+            "el derecho variable de la franja de precios andina, que Paraguay paga y los socios de la Comunidad Andina no; en esos "
+            "productos la ventaja es todavía menor. Perú y Bolivia no están: la OMC no publica sus aranceles preferenciales.")
     return d, w
 
 
@@ -840,7 +853,10 @@ def reparto_aranceles(datos):
                     "show-color-key": True, "value-label-format": "0%", "show-value-labels": True, "sort-bars": False,
                     "thick": False, "block-labels": False},
                    "Productos a 6 dígitos del Sistema Armonizado. Chile cobra 6% a casi todo. En Ecuador, los aranceles por kilo o por "
-                   "par están pasados a porcentaje por la OMC y pueden superar el 100%.")
+                   "par están pasados a porcentaje por la OMC y pueden superar el 100%. Solo arancel fijo: Colombia y Ecuador suman, "
+                   "en soja, maíz, arroz, aceites, azúcar, lácteos, cerdo y pollo, el derecho variable de la franja de precios andina, "
+                   "que cambia cada quince días (en diciembre de 2026, +6 puntos en soja y +26 en maíz amarillo) y que los acuerdos "
+                   "no rebajan.")
 
 
 if __name__ == "__main__":
