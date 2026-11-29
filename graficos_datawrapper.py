@@ -803,6 +803,46 @@ def ranking_productos(datos):
                    f"{u[('8544', 2011)]} en 2011; el azúcar cayó al {u[('1701', 2025)]} y los cueros al {u[('4104', 2025)]} en 2025.")
 
 
+def reparto_aranceles(datos):
+    """Resumen de aranceles (Porto 2023, sección 3.1): cómo se reparten los aranceles generales de cada socio, en todos sus
+    productos y en lo que le vende Paraguay."""
+    x = exportaciones_dnit((2023, 2024, 2025))
+    tramos = ["0%", "Más de 0 a 5%", "Más de 5 a 10%", "Más de 10 a 15%", "Más de 15 a 25%", "Más de 25%"]
+    filas, largo = [], []
+    for clave, nombre, arch, carpeta in SOCIOS_ARANCEL:
+        t = pd.read_csv(TEXTOS / "docs" / carpeta / "tablas" / f"aranceles_{arch}_omc.csv", encoding="utf-8-sig", dtype={"SA_6_DIGITOS": str})
+        nmf = pd.to_numeric(t.set_index("SA_6_DIGITOS")[[c for c in t.columns if c.startswith("NMF")][0]], errors="coerce").dropna()
+        tr = pd.cut(nmf, [-0.01, 0, 5, 10, 15, 25, 1e9], labels=tramos)
+        e = x[x["PAIS"] == clave].groupby("SA6")["FOB DOLAR"].sum()
+        e = e[e.index.isin(nmf.index)]
+        todo = 100 * tr.value_counts(normalize=True).reindex(tramos)
+        vende = 100 * e.groupby(tr.reindex(e.index), observed=False).sum().reindex(tramos) / e.sum()
+        filas += [{"Fila": f"{nombre}: todos sus productos", **todo.round(1).to_dict()},
+                  {"Fila": f"{nombre}: lo que le vende Paraguay", **vende.round(1).to_dict()}]
+        largo.append({"SOCIO": nombre, "PRODUCTOS_SA6": len(nmf), "ARANCEL_MAXIMO": nmf.max(),
+                      **{f"PCT_PRODUCTOS_{k}": round(v, 1) for k, v in todo.items()},
+                      **{f"PCT_VENTAS_PY_{k}": round(v, 1) for k, v in vende.items()}})
+    guardar(pd.DataFrame(largo), "reparto_aranceles_por_socio")
+    w = pd.DataFrame(filas)
+    b = {r["Fila"]: r for r in filas}
+    alto = lambda n, k: b[f"{n}: {k}"]["Más de 15 a 25%"] + b[f"{n}: {k}"]["Más de 25%"]
+    num = lambda v: f"{v:.0f}"
+    return grafico("reparto_aranceles", "d3-bars-stacked",
+                   f"Ecuador cobra más de 15% en un tercio de sus productos; en lo que le vende Paraguay, esos picos son el "
+                   f"{num(alto('Ecuador', 'lo que le vende Paraguay'))}%",
+                   w, {"intro": "Productos de cada socio según su arancel general (el que paga quien no tiene acuerdo), en todo su arancel y "
+                                "en lo que le vende Paraguay (por valor, 2023–2025). Los tramos oscuros son los productos más protegidos: "
+                                "donde el acuerdo vale más.",
+                       "number-format": "0.[0]", "number-append": "%",
+                       "source-name": "OMC (arancel NMF aplicado 2026) y DNIT (exportaciones de origen paraguayo 2023–2025), cálculo propio",
+                       "source-url": "https://silvia-mov.github.io/textos-acuerdos-paraguay/"},
+                   {"custom-colors": dict(zip(tramos, ["#eef3f2", "#d9cbd9", "#bfa5c0", "#9c779e", "#774d78", "#4f3050"])),
+                    "show-color-key": True, "value-label-format": "0%", "show-value-labels": True, "sort-bars": False,
+                    "thick": False, "block-labels": False},
+                   "Productos a 6 dígitos del Sistema Armonizado. Chile cobra 6% a casi todo. En Ecuador, los aranceles por kilo o por "
+                   "par están pasados a porcentaje por la OMC y pueden superar el 100%.")
+
+
 if __name__ == "__main__":
     mapa(sys.argv[1])
     flechas(sys.argv[1])
@@ -821,3 +861,4 @@ if __name__ == "__main__":
     terminos_intercambio(sys.argv[1])
     ventaja_competidores(sys.argv[1])
     ranking_productos(sys.argv[1])
+    reparto_aranceles(sys.argv[1])
