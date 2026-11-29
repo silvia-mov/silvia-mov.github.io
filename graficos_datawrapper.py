@@ -118,6 +118,69 @@ def flechas(datos):
                    "Socios con acuerdo vigente y al menos USD 20 millones exportados en 2025.")
 
 
+GRANOS = {"1201": "soja", "1005": "maíz", "1507": "aceite de soja", "2304": "harina de soja", "1208": "harina de soja", "1205": "colza"}
+
+
+def sobre_la_mesa(datos):
+    """Exportaciones a Argentina, Brasil y Uruguay sin usar el acuerdo, en productos con AEC mayor a 0, separando los granos
+    y derivados de soja (que en su mayoría van a procesarse o a reembarcarse y no pagan arancel) del resto."""
+    raiz = Path(datos).resolve().parent.parent
+    sys.path.insert(0, str(raiz / "python"))
+    from ahorro_arancelario import AEC, MERCOSUR, ncm, pais   # noqa: E402
+    filas = []
+    for a in range(2011, 2026):
+        e = pd.read_excel(raiz / "salidas" / "dnit_anual" / f"DNIT_{a}_exportacion.xlsx", sheet_name="Datos", engine="calamine",
+                          usecols=["SE_CUENTA", "PAIS ORIGEN", "PAIS PROCEDENCIA/DESTINO", "POSICION", "ACUERDO", "FOB DOLAR"])
+        e = e[(e["SE_CUENTA"] == "SI") & pais(e["PAIS ORIGEN"]).eq("PARAGUAY") & pais(e["PAIS PROCEDENCIA/DESTINO"]).isin(MERCOSUR)].copy()
+        aec = AEC[AEC["ANIO"] == min(a, AEC["ANIO"].max())].set_index("NCM")["AEC"]
+        e["NCM"] = ncm(e["POSICION"])
+        sin = ~e["ACUERDO"].astype(str).str.upper().isin(["SIN ACUERDO", "OMC", "NAN", ""])
+        s = e[~sin & (e["NCM"].map(aec) > 0)]
+        g = s["NCM"].str[:4].isin(GRANOS)
+        filas.append({"AÑO": a, "TOTAL_AL_MERCOSUR_USD": e["FOB DOLAR"].sum(),
+                      "SIN_ACUERDO_GRANOS_USD": s.loc[g, "FOB DOLAR"].sum(), "SIN_ACUERDO_OTROS_USD": s.loc[~g, "FOB DOLAR"].sum()})
+    t = pd.DataFrame(filas)
+    guardar(t, "mercosur_sin_acuerdo")
+    w = pd.DataFrame({"Año": t["AÑO"].astype(str), "Soja, maíz y derivados": (t["SIN_ACUERDO_GRANOS_USD"] / 1e6).round(1),
+                      "Otros productos": (t["SIN_ACUERDO_OTROS_USD"] / 1e6).round(1)})
+    u = t.iloc[-1]
+    otros_pct = 100 * u["SIN_ACUERDO_OTROS_USD"] / u["TOTAL_AL_MERCOSUR_USD"]
+    return grafico("sobre_la_mesa", "stacked-column-chart",
+                   f"Lo que va al MERCOSUR sin usar el acuerdo es sobre todo soja y maíz; lo que pudo pagar arancel de más es el "
+                   f"{otros_pct:.0f}% de lo exportado".replace(".", ","), w,
+                   {"intro": "Exportaciones a Argentina, Brasil y Uruguay que no usaron la preferencia del MERCOSUR, en productos que sí "
+                             "pagan arancel a terceros (Arancel Externo Común mayor a 0), millones de USD FOB. Los granos y derivados de "
+                             "soja en su mayoría van a procesarse o a reembarcarse en puertos de esos países, y así no pagan arancel aunque "
+                             "no usen el acuerdo. En los <b>otros productos</b> (carne, arroz, trigo, agroquímicos, lácteos) es más "
+                             "probable que el importador haya pagado arancel sin necesidad.", "number-format": "0,0"},
+                   {"custom-colors": {"Soja, maíz y derivados": "#c9b3ca", "Otros productos": "#774d78"}, "show-color-key": True,
+                    "y-grid-format": "0,0", "tooltip-number-format": "0,0.[0]"},
+                   "Años completos. Granos y derivados: partidas 1201, 1005, 1507, 2304, 1205 y 1208. El destino es el declarado en el "
+                   "despacho; la DNIT no informa si el comprador pagó arancel.", extra={"data": {"transpose": True}})
+
+
+def ahorro(datos):
+    a = pd.read_csv(Path(datos) / "ahorro_arancelario.csv", encoding="utf-8-sig")
+    a = a[a["AÑO"] <= 2025]
+    w = pd.DataFrame({"Año": a["AÑO"].astype(str), "Ahorrado por usar un acuerdo": (a["AHORRO_ESTIMADO_USD"] / 1e6).round(1),
+                      "Arancel pagado": (a["DERECHO_PAGADO_TOTAL_USD"] / 1e6).round(1)})
+    guardar(w, "ahorro_arancelario_importaciones")
+    u = a.iloc[-1]
+    return grafico("ahorro", "grouped-column-chart",
+                   f"Los acuerdos les ahorran a los importadores casi tanto como lo que pagan de arancel: USD {u['AHORRO_ESTIMADO_USD'] / 1e6:,.0f} "
+                   f"millones contra {u['DERECHO_PAGADO_TOTAL_USD'] / 1e6:,.0f} en {int(u['AÑO'])}".replace(",", "."), w,
+                   {"intro": "Importaciones de Paraguay, millones de USD. Ahorro estimado: lo importado con acuerdo multiplicado por la tasa "
+                             "que pagó ese año el mismo producto importado sin acuerdo (o, si nadie lo importó sin acuerdo, por el Arancel "
+                             "Externo Común).", "number-format": "0,0",
+                    "source-name": "DNIT, despachos de importación (cálculo propio)"},
+                   {"custom-colors": {"Ahorrado por usar un acuerdo": "#5e8f88", "Arancel pagado": "#c9b3ca"},
+                    "show-color-key": True, "grouped-columns": True, "y-grid-format": "0,0", "tooltip-number-format": "0,0.[0]"},
+                   "Años completos. El arancel pagado es el derecho de importación de todos los despachos definitivos. El ahorro es "
+                   "una estimación: no incluye otros impuestos.", extra={"data": {"transpose": True}})
+
+
 if __name__ == "__main__":
     mapa(sys.argv[1])
     flechas(sys.argv[1])
+    sobre_la_mesa(sys.argv[1])
+    ahorro(sys.argv[1])
