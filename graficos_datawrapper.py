@@ -367,6 +367,97 @@ def competidores(datos):
                    "acuerdos del MERCOSUR ni todos los acuerdos de cada país).")
 
 
+DNIT = Path(os.environ.get("DNIT_ANUAL", "/home/user/dnit-datos-anuales/datos"))
+SOCIOS_ARANCEL = [("CHILE", "Chile", "chile", "ace35"), ("BOLIVIA", "Bolivia", "bolivia", "ace36"), ("PERU", "Perú", "peru", "ace58"),
+                  ("ECUADOR", "Ecuador", "ecuador", "ace59"), ("COLOMBIA", "Colombia", "colombia", "ace72")]
+
+
+def exportaciones_dnit(anios, cols=("AÑO", "SE_CUENTA", "PAIS ORIGEN", "PAIS PROCEDENCIA/DESTINO", "POSICION", "ACUERDO", "FOB DOLAR")):
+    x = pd.concat([pd.read_excel(DNIT / f"DNIT_{a}_exportacion.xlsx", usecols=list(cols)) for a in anios])
+    x = x[(x["SE_CUENTA"] == "SI") & x["PAIS ORIGEN"].isin(["PARAGUAY", "PY - PARAGUAY"])].copy()   # solo mercadería paraguaya
+    x["PAIS"] = x["PAIS PROCEDENCIA/DESTINO"].str.replace(r"^[A-Z]{2} - ", "", regex=True)
+    x["SA6"] = x["POSICION"].str.replace(".", "", regex=False).str[:6]
+    return x
+
+
+def arancel_ponderado(datos):
+    """Índice de restricción arancelaria (TTRI simplificado, Fugazza y Nicita 2011; Porto 2023, sección 3.3): arancel NMF de cada
+    socio ponderado por lo que le vende Paraguay, y cuánto de ese arancel se evitó usando el acuerdo."""
+    x = exportaciones_dnit((2023, 2024, 2025))
+    x["CON"] = x["ACUERDO"].ne("SIN ACUERDO")
+    filas = []
+    for clave, nombre, arch, carpeta in SOCIOS_ARANCEL:
+        t = pd.read_csv(TEXTOS / "docs" / carpeta / "tablas" / f"aranceles_{arch}_omc.csv", encoding="utf-8-sig", dtype={"SA_6_DIGITOS": str})
+        col = [c for c in t.columns if c.startswith("NMF")][0]
+        nmf = pd.to_numeric(t.set_index("SA_6_DIGITOS")[col], errors="coerce")
+        e = x[x["PAIS"] == clave].groupby(["SA6", "CON"])["FOB DOLAR"].sum().reset_index()
+        e["NMF"] = e["SA6"].map(nmf)
+        e = e.dropna(subset=["NMF"])
+        e["ARANCEL"] = e["NMF"] / 100 * e["FOB DOLAR"]
+        filas.append({"SOCIO": nombre, "VENDIDO_MILL_USD_ANIO": e["FOB DOLAR"].sum() / 3e6,
+                      "ARANCEL_SIMPLE_PCT": nmf.mean(), "ARANCEL_PONDERADO_PCT": e["ARANCEL"].sum() / e["FOB DOLAR"].sum() * 100,
+                      "AHORRADO_MILL_USD_ANIO": e.loc[e["CON"], "ARANCEL"].sum() / 3e6,
+                      "NO_USADO_MILL_USD_ANIO": e.loc[~e["CON"], "ARANCEL"].sum() / 3e6})
+    d = pd.DataFrame(filas).round(2)
+    d["PCT_APROVECHADO"] = (100 * d["AHORRADO_MILL_USD_ANIO"] / (d["AHORRADO_MILL_USD_ANIO"] + d["NO_USADO_MILL_USD_ANIO"])).round(1)
+    d = d.sort_values("PCT_APROVECHADO", ascending=False)
+    guardar(d, "arancel_ponderado_por_socio")
+    pos = d["AHORRADO_MILL_USD_ANIO"] + d["NO_USADO_MILL_USD_ANIO"]
+    w = pd.DataFrame({"Socio": [f"{s} (USD {v:.1f} mill.)".replace(f"{v:.1f}", f"{v:.1f}".replace(".", ",")) for s, v in zip(d["SOCIO"], pos)],
+                      "Se evitó usando el acuerdo": d["PCT_APROVECHADO"], "Se pagó (el envío no usó el acuerdo)": (100 - d["PCT_APROVECHADO"]).round(1)})
+    ch, pe = d.set_index("SOCIO").loc["Chile"], d.set_index("SOCIO").loc["Perú"]
+    return grafico("arancel_ponderado", "d3-bars-stacked",
+                   "Con Bolivia y Chile se aprovecha la mayor parte del acuerdo; con Perú, Colombia y Ecuador, la mayor parte del ahorro posible queda sin usar",
+                   w, {"intro": "Arancel que el socio le cobraría a lo que le vende Paraguay si no hubiera acuerdo (entre paréntesis, en millones "
+                                "de USD por año), y qué parte se evitó de verdad porque el envío usó el acuerdo. Promedio 2023–2025.",
+                       "number-format": "0.[0]", "number-append": "%",
+                       "source-name": "DNIT (exportaciones de origen paraguayo 2023–2025) y OMC (arancel NMF aplicado 2026), cálculo propio",
+                       "source-url": "https://silvia-mov.github.io/textos-acuerdos-paraguay/"},
+                   {"custom-colors": {"Se evitó usando el acuerdo": "#5e8f88", "Se pagó (el envío no usó el acuerdo)": "#c9b3ca"},
+                    "show-color-key": True, "value-label-format": "0%", "show-value-labels": True, "sort-bars": False,
+                    "stack-percentages": False},
+                   f"Arancel = arancel general (NMF) de cada producto a 6 dígitos por lo vendido, sumado. Es el arancel que paga el comprador, "
+                   "no Paraguay. Ponderado por lo que vende Paraguay, el arancel de Colombia sube a "
+                   + f"{d.set_index('SOCIO').loc['Colombia', 'ARANCEL_PONDERADO_PCT']:.1f}".replace(".", ",")
+                   + "% (promedio simple: 6,7%), porque Paraguay le vende justo lo más protegido. "
+                   "Lo vendido sin usar el acuerdo puede no cumplir las normas de origen; no todo es ahorro perdido.")
+
+
+def margenes(datos):
+    """Margen intensivo y extensivo (Hummels y Klenow 2005; Porto 2023, sección 2.6): lo exportado cada año separado en lo que ya
+    se vendía en 2011 (mismo producto al mismo destino) y lo nuevo. Productos a 4 dígitos: a 6 dígitos los cambios de código del
+    Sistema Armonizado (2012, 2017, 2022) hacen parecer nuevos productos que no lo son."""
+    x = exportaciones_dnit(range(2011, 2026), cols=("AÑO", "SE_CUENTA", "PAIS ORIGEN", "PAIS PROCEDENCIA/DESTINO", "POSICION", "FOB DOLAR"))
+    x["SA4"] = x["SA6"].str[:4]
+    p = x.groupby(["AÑO", "SA4", "PAIS"])["FOB DOLAR"].sum().reset_index()
+    p = p[p["FOB DOLAR"] > 0]
+    b = p[p["AÑO"] == 2011]
+    pares, prods, dests = set(zip(b["SA4"], b["PAIS"])), set(b["SA4"]), set(b["PAIS"])
+    N = ["Lo mismo, al mismo destino que en 2011", "Un producto que ya vendía, a otro destino", "Un producto nuevo", "Un destino nuevo"]
+    p["TIPO"] = [N[0] if (a, d) in pares else N[3] if d not in dests else N[2] if a not in prods else N[1]
+                 for a, d in zip(p["SA4"], p["PAIS"])]
+    t = p.pivot_table(index="AÑO", columns="TIPO", values="FOB DOLAR", aggfunc="sum").reindex(columns=N).fillna(0) / 1e6
+    t["PARES_PRODUCTO_DESTINO"] = p.groupby("AÑO").size()
+    t = t.round(1).reset_index()
+    guardar(t, "margenes_producto_destino")
+    u = t.iloc[-1]
+    nuevo = 100 * u[N[1:]].sum() / u[N].sum()
+    w = t[["AÑO"] + N].rename(columns={"AÑO": "Año"})
+    w["Año"] = w["Año"].astype(str)
+    return grafico("margenes", "stacked-column-chart",
+                   f"En 2025, casi 1 de cada 5 dólares que exportó Paraguay ({nuevo:.0f}%) vino de ventas que no existían en 2011".replace(".", ","),
+                   w, {"intro": "Exportaciones de origen paraguayo, millones de USD. Cada año se separa lo que Paraguay ya le vendía en 2011 al "
+                                "mismo país (crece o baja: <b>margen intensivo</b>) de lo nuevo: productos que ya vendía pero a otro destino, "
+                                "productos que no vendía y países a los que no les vendía nada (<b>margen extensivo</b>).",
+                       "number-format": "0,0", "source-name": "DNIT, despachos de exportación 2011–2025 (cálculo propio)",
+                       "source-url": "https://silvia-mov.github.io/comercio-exterior-paraguay-acuerdos/"},
+                   {"custom-colors": {N[0]: "#d9cbd9", N[1]: "#5e8f88", N[2]: "#774d78", N[3]: "#e0a458"},
+                    "show-color-key": True, "y-grid-format": "0,0", "tooltip-number-format": "0,0", "value-labels": "hide"},
+                   "Producto: partida a 4 dígitos del Sistema Armonizado. A 6 dígitos, los cambios de código de 2012, 2017 y 2022 harían "
+                   "parecer «nueva» a la soja en grano, por ejemplo. Se cuenta como nuevo lo que no se vendió en 2011, aunque se haya "
+                   "vendido antes.", extra={"data": {"transpose": True}})
+
+
 if __name__ == "__main__":
     mapa(sys.argv[1])
     flechas(sys.argv[1])
@@ -377,3 +468,5 @@ if __name__ == "__main__":
     precio_cantidad(sys.argv[1])
     aranceles_por_sector(sys.argv[1])
     competidores(sys.argv[1])
+    arancel_ponderado(sys.argv[1])
+    margenes(sys.argv[1])
