@@ -768,6 +768,41 @@ def ventaja_competidores(datos):
     return d, w
 
 
+def ranking_productos(datos):
+    """Orientación sectorial (Porto 2023, sección 2.3): puesto de cada producto (partida a 4 dígitos) en lo que exporta Paraguay."""
+    x = exportaciones_dnit(range(2011, 2026), cols=("AÑO", "SE_CUENTA", "PAIS ORIGEN", "PAIS PROCEDENCIA/DESTINO", "POSICION", "FOB DOLAR"))
+    x["SA4"] = x["SA6"].str[:4].replace({"0201": "0201-0202", "0202": "0201-0202"})
+    t = x.groupby(["AÑO", "SA4"])["FOB DOLAR"].sum().reset_index()
+    t["PUESTO"] = t.groupby("AÑO")["FOB DOLAR"].rank(ascending=False, method="first").astype(int)
+    nombres = {"1201": "Soja en grano", "0201-0202": "Carne bovina", "1005": "Maíz", "2304": "Harina de soja", "1507": "Aceite de soja",
+               "8544": "Cables eléctricos", "1006": "Arroz", "1207": "Chía, sésamo y otras semillas", "1001": "Trigo", "1701": "Azúcar",
+               "4104": "Cueros"}
+    t = t[t["SA4"].isin(nombres)].copy()
+    t["PRODUCTO"] = t["SA4"].map(nombres)
+    t["FOB_MILL_USD"] = (t["FOB DOLAR"] / 1e6).round(1)
+    guardar(t[["AÑO", "SA4", "PRODUCTO", "PUESTO", "FOB_MILL_USD"]], "ranking_productos_exportados")
+    w = t.pivot(index="AÑO", columns="PRODUCTO", values="PUESTO")
+    w = w.where(w <= 15)                                   # fuera de los 15 primeros: la línea se corta
+    w = w[[nombres[k] for k in nombres]].rename_axis("Año").reset_index()
+    w["Año"] = w["Año"].astype(str)
+    u = t.set_index(["SA4", "AÑO"])["PUESTO"]
+    gris = "#cfc6cf"
+    colores = {n: gris for n in nombres.values()}
+    colores.update({"Cables eléctricos": "#5e8f88", "Azúcar": "#774d78", "Cueros": "#b07aa1"})
+    return grafico("ranking", "d3-lines",
+                   f"Los cables eléctricos subieron del puesto {u[('8544', 2011)]} al {u[('8544', 2025)]} entre lo que más vende Paraguay; "
+                   f"el azúcar y los cueros salieron del grupo de cabeza",
+                   w, {"intro": "Puesto de cada producto entre las exportaciones de origen paraguayo de cada año (1 = el que más vende). "
+                                "En gris, los demás que alguna vez llegaron a los 8 primeros (soja, carne, maíz, harina y aceite de soja, arroz, semillas, trigo). La línea se corta cuando el producto cae más allá del puesto 15.",
+                       "number-format": "0"},
+                   {"labeling": "right", "custom-colors": colores, "custom-range-y": ["15", "1"], "y-grid-format": "0",
+                    "lines": {k: {"width": "style1" if v != gris else "style3", "directLabel": v != gris} for k, v in colores.items()},
+                    "custom-ticks-y": "1,5,10,15",
+                    "tooltip-number-format": "0", "interpolation": "linear", "connector-lines": True},
+                   f"Partidas a 4 dígitos del Sistema Armonizado (la carne bovina junta fresca y congelada). Los cables estaban en el puesto "
+                   f"{u[('8544', 2011)]} en 2011; el azúcar cayó al {u[('1701', 2025)]} y los cueros al {u[('4104', 2025)]} en 2025.")
+
+
 if __name__ == "__main__":
     mapa(sys.argv[1])
     flechas(sys.argv[1])
@@ -785,3 +820,4 @@ if __name__ == "__main__":
     solapamiento(sys.argv[1])
     terminos_intercambio(sys.argv[1])
     ventaja_competidores(sys.argv[1])
+    ranking_productos(sys.argv[1])
