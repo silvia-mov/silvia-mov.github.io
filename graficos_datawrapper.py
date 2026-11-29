@@ -740,8 +740,24 @@ def ventaja_competidores(datos):
             pref = cg.groupby("SA6_APROX")["PREFERENCIA_FIJA_PCT"].mean()
             comun = pref.index.intersection(nmf.index)
             t_py.loc[comun] = nmf.loc[comun] * (1 - pref.loc[comun] / 100)
+        fijas_mercosur = pd.Series(dtype=float)
+        if nombre == "Colombia":
+            # ACE 72, Apéndice 3.3: carne bovina deshuesada (salvo cortes finos), menudos y estómagos tienen un cupo para todo
+            # el MERCOSUR con 100% de preferencia; fuera del cupo, preferencia fija (25% o 14,3%). Se usa la de fuera del cupo
+            # para Paraguay y para Argentina, Brasil y Uruguay, que comparten el mismo cupo.
+            cc = pd.read_csv(TEXTOS / "docs" / "ace72" / "tablas" / "colombia_a_paraguay_varios_cronogramas.csv", dtype=str).fillna("")
+            cc = cc[cc["NOTAS"].str.contains(r"Fuera del contingente:\s*[\d,]+ ?% de preferencia fija", regex=True)]
+            cc["PCT"] = cc["NOTAS"].str.extract(r"Fuera del contingente:\s*([\d,]+) ?%")[0].str.replace(",", ".").astype(float)
+            fijas_mercosur = cc.assign(SA6=cc["NALADISA_96"].str[:6]).groupby("SA6")["PCT"].mean()
+            if os.environ.get("CUPO_COLOMBIA") == "dentro":
+                fijas_mercosur = fijas_mercosur * 0 + 100
+            comun = fijas_mercosur.index.intersection(nmf.index)
+            t_py.loc[comun] = nmf.loc[comun] * (1 - fijas_mercosur.loc[comun] / 100)
         ct["NMF"] = ct["SA6"].map(nmf)
         ct["ARANCEL"] = ct["NMF"] * ct["ISO3"].map(factor).fillna(1.0)
+        if len(fijas_mercosur):
+            m = ct["ISO3"].isin(MERCOSUR) & ct["SA6"].isin(fijas_mercosur.index)
+            ct.loc[m, "ARANCEL"] = ct.loc[m, "NMF"] * (1 - ct.loc[m, "SA6"].map(fijas_mercosur) / 100)
         g = ct.groupby("SA6").apply(lambda d: pd.Series({"T_COMP": (d["ARANCEL"] * d["VALOR"]).sum() / d["VALOR"].sum(),
                                                           "SIN_ACUERDO": d.loc[d["ARANCEL"] == d["NMF"], "VALOR"].sum() / d["VALOR"].sum()}),
                                     include_groups=False)
@@ -775,7 +791,9 @@ def ventaja_competidores(datos):
             "cada competidor: el general (NMF) si no tiene acuerdo; si tiene, el promedio de su acuerdo según la OMC, o 0% en los "
             "acuerdos que esa base no trae y ya liberan casi todo (MERCOSUR, Comunidad Andina, Estados Unidos y Unión Europea con "
             "Chile). Paraguay entra con 0%, salvo en Ecuador en los productos que quedaron con preferencia fija por el artículo 24 "
-            "del ACE 59 (por ejemplo, almidón de maíz 0% y algunas prendas 40%). Solo arancel fijo: en Colombia y Ecuador no incluye "
+            "del ACE 59 (por ejemplo, almidón de maíz 0% y algunas prendas 40%), y en Colombia en la carne bovina deshuesada y los "
+            "menudos, que fuera del cupo del MERCOSUR (ACE 72) tienen 25% de preferencia fija, igual que para Argentina, Brasil y "
+            "Uruguay (dentro del cupo, la ventaja en Colombia sería de 1,6 puntos). Solo arancel fijo: en Colombia y Ecuador no incluye "
             "el derecho variable de la franja de precios andina, que Paraguay paga y los socios de la Comunidad Andina no; en esos "
             "productos la ventaja es todavía menor. Perú y Bolivia no están: la OMC no publica sus aranceles preferenciales.")
     return d, w
