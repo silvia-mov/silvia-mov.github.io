@@ -1073,6 +1073,38 @@ def gravedad_carne(datos):
                    extra={"axes": {"x": "Esperable (mill. USD por año)", "y": "Le vende Paraguay (mill. USD por año)", "labels": "País"}})
 
 
+def gravedad_soja_cereales(datos):
+    """Tabla con los resultados del modelo de gravedad por sector que se sostienen en las tres versiones (soja y cereales)."""
+    t = pd.read_csv(SALIDA / "gravedad_paraguay_sectores.csv")
+    paises = ["Chile", "Perú", "Colombia", "Ecuador", "México", "Países Bajos"]
+    filas = []
+    for p_ in paises:
+        fila = {"País": p_}
+        for g, corto in (("Complejo sojero", "Soja"), ("Cereales", "Cereales")):
+            r = t[(t["GRUPO"] == g) & (t["PAIS"] == p_)].iloc[0]
+            vende, esp = r["PARAGUAY_LE_VENDE_USD"] / 1e6, r["ESPERABLE_USD"] / 1e6
+            fila[f"{corto}: le vende (mill. USD)"] = f"{vende:,.1f}".replace(",", "X").replace(".", ",").replace("X", ".")
+            fila[f"{corto}: esperable (mill. USD)"] = f"{esp:,.1f}".replace(",", "X").replace(".", ",").replace("X", ".")
+            q = r["REAL_SOBRE_ESPERABLE"]
+            fila[f"{corto}: real / esperable"] = ("—" if not r["ROBUSTO"] else f"{q:.0f} veces" if q >= 2 else f"{100 * q:.0f}%")
+        filas.append(fila)
+    w = pd.DataFrame(filas)
+    guardar(w, "gravedad_soja_cereales_resumen")
+    cols = [c for c in w.columns if c != "País"]
+    return grafico("gravedad_soja_cereales", "tables",
+                   "Soja y cereales: Chile y Perú compran un tercio o menos de la soja esperable, y Colombia, Ecuador y México, nada",
+                   w, {"intro": "Modelo de gravedad por sector, promedio 2022–2024: lo que Paraguay le vende a cada país y lo que «debería» "
+                                "venderle según cuánto compra ese país de soja (grano, aceite y harina) o de cereales (maíz, trigo y arroz) "
+                                "y su distancia. Solo se muestra el resultado cuando es parecido en tres versiones del modelo.",
+                       "source-name": "DNIT (exportaciones de origen paraguayo) y UN Comtrade (lo que compra cada país), cálculo propio"},
+                   {"searchable": False, "perPage": 10, "sortTable": False, "markdown": False, "striped": True,
+                    "columns": {c: {"alignment": "right"} for c in cols}},
+                   "—: el resultado cambia según la versión del modelo. Países Bajos compra mucha más soja de la esperable porque el puerto de Rotterdam la reparte por Europa. En cereales, "
+                   "Perú compra el 6% de lo esperable y Colombia y Ecuador nada. Los cables eléctricos no se pueden "
+                   "modelar: solo 11 países le compran a Paraguay, casi todo Brasil y Argentina.",
+                   extra={"data": {"column-format": {c: {"type": "text"} for c in w.columns}}})
+
+
 if __name__ == "__main__":
     mapa(sys.argv[1])
     flechas(sys.argv[1])
@@ -1095,3 +1127,4 @@ if __name__ == "__main__":
     apertura(sys.argv[1])
     gravedad(sys.argv[1])
     gravedad_carne(sys.argv[1])
+    gravedad_soja_cereales(sys.argv[1])
