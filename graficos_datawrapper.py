@@ -200,7 +200,7 @@ def concentracion(datos):
                                 f"NCM). En 2011 eran {resumen[2011][0]} productos y los 5 primeros sumaban el {resumen[2011][1]:.0f}%. "
                                 "Pasá el mouse para ver cuánto suman los primeros N.", "number-format": "0.[0]"},
                    {"custom-colors": {"2011": "#c9b3ca", "2025": "#774d78"},
-                    "lines": {"2011": {"width": "style1"}, "2025": {"width": "style2"}},
+                    "lines": {"2011": {"width": "style1"}, "2025": {"width": "style1"}},
                     "labeling": "right", "label-colors": True, "custom-range-y": ["0", "100"], "y-grid-format": "0%",
                     "tooltip-number-format": "0.[0]%", "interpolation": "linear", "x-grid": "on", "x-tick-format": "0"},
                    "Los 5 primeros en 2025: soja en grano, harina y pellets de soja, aceite de soja, maíz y cables eléctricos. "
@@ -263,8 +263,8 @@ def precio_cantidad(datos):
                    {"intro": f"Exportaciones de Paraguay, índice {t.index[0]} = 100. El valor en dólares es las toneladas por el precio "
                              "promedio de cada tonelada. Pasá el mouse para ver cada año.", "number-format": "0.[0]"},
                    {"custom-colors": {"Valor en dólares": "#774d78", "Toneladas": "#5e8f88", "Precio por tonelada": "#c9a6cb"},
-                    "lines": {"Valor en dólares": {"width": "style2"}, "Toneladas": {"width": "style2"},
-                              "Precio por tonelada": {"width": "style2"}},
+                    "lines": {"Valor en dólares": {"width": "style1"}, "Toneladas": {"width": "style1"},
+                              "Precio por tonelada": {"width": "style1"}},
                     "labeling": "right", "label-colors": True, "label-margin": 140, "y-grid-format": "0", "tooltip-number-format": "0.[0]",
                     "x-tick-format": "YYYY", "tooltip-x-format": "YYYY", "interpolation": "linear", "baseline-value": 100},
                    "Años completos. En 2022 la sequía bajó las toneladas, pero los precios altos de la soja sostuvieron el valor. "
@@ -458,6 +458,51 @@ def margenes(datos):
                    "vendido antes.", extra={"data": {"transpose": True}})
 
 
+def salto_falso(datos):
+    """Cambios de código de la NCM: parte de lo exportado cada año bajo un código que no existía el año anterior, y la soja en grano."""
+    x = exportaciones_dnit(range(2011, 2026), cols=("AÑO", "SE_CUENTA", "PAIS ORIGEN", "PAIS PROCEDENCIA/DESTINO", "POSICION", "FOB DOLAR"))
+    x["NCM"] = x["POSICION"].str.replace(".", "", regex=False)
+    p = x.groupby(["AÑO", "NCM"])["FOB DOLAR"].sum().reset_index()
+    filas = []
+    for a in range(2012, 2026):
+        cur, prev = p[p["AÑO"] == a], set(p.loc[p["AÑO"] == a - 1, "NCM"])
+        n = cur[~cur["NCM"].isin(prev)]
+        filas.append({"AÑO": a, "EXPORTADO_CODIGO_NUEVO_MILL_USD": round(n["FOB DOLAR"].sum() / 1e6, 1),
+                      "PCT_DEL_TOTAL": round(100 * n["FOB DOLAR"].sum() / cur["FOB DOLAR"].sum(), 1), "CODIGOS_NUEVOS": len(n)})
+    d = pd.DataFrame(filas)
+    guardar(d, "salto_falso_codigos_nuevos")
+    w = d[["AÑO", "PCT_DEL_TOTAL"]].rename(columns={"AÑO": "Año", "PCT_DEL_TOTAL": "Exportado con un código que no existía el año anterior"})
+    w["Año"] = w["Año"].astype(str)
+    u = d.set_index("AÑO")
+    c1 = grafico("salto_falso", "column-chart",
+                 f"En 2012, el {u.loc[2012, 'PCT_DEL_TOTAL']:.0f}% de lo que exportó Paraguay salió con un código que el año anterior no existía",
+                 w, {"intro": "Parte de las exportaciones de cada año declarada con un código NCM que no se usó el año anterior. Si se compara "
+                              "código por código, ese valor aparece como «nuevo» y lo viejo como «perdido», aunque se venda lo mismo.",
+                     "number-format": "0.[0]", "number-append": "%"},
+                 {"base-color": "#774d78", "valueLabels": {"show": "always", "format": "0.[0]%"}, "y-grid-format": "0%",
+                  "highlighted-series": [], "show-value-labels": True},
+                 "En 2012 entró en vigor la V Enmienda del Sistema Armonizado y la NCM cambió. La de 2017 y la de 2022 tocaron menos de lo "
+                 "que vende Paraguay. Las tablas de correlación permiten seguir cada producto: "
+                 "silvia-mov.github.io/nomenclaturas-y-correlaciones-del-mercosur.")
+    x["SA4"] = x["NCM"].str[:4]
+    sj = x[x["SA4"] == "1201"].copy()
+    sj["CODIGO"] = sj["NCM"].str[:8].map({"12010090": "Código viejo 1201.00.90", "12019000": "Código nuevo 1201.90.00"})
+    t = sj.dropna(subset=["CODIGO"]).pivot_table(index="AÑO", columns="CODIGO", values="FOB DOLAR", aggfunc="sum").reindex(range(2011, 2026)).fillna(0) / 1e6
+    t = t.round(0).reset_index().rename(columns={"AÑO": "Año"})
+    guardar(t, "salto_falso_soja")
+    t["Año"] = t["Año"].astype(str)
+    c2 = grafico("salto_falso_soja", "d3-lines",
+                 "La soja en grano no desapareció en 2012: solo cambió de código",
+                 t, {"intro": "Exportaciones de soja en grano de origen paraguayo según el código NCM declarado, millones de USD.",
+                     "number-format": "0,0"},
+                 {"labeling": "right", "custom-colors": {"Código viejo 1201.00.90": "#774d78", "Código nuevo 1201.90.00": "#5e8f88"},
+                  "lines": {"Código viejo 1201.00.90": {"width": "style1"}, "Código nuevo 1201.90.00": {"width": "style1"}},
+                  "y-grid-format": "0,0", "tooltip-number-format": "0,0", "interpolation": "linear"},
+                 "Desde 2012 la NCM separa la soja para siembra (1201.10.00) del resto (1201.90.00). A 4 dígitos (partida 1201) la serie "
+                 "sigue sin saltos.")
+    return c1, c2
+
+
 if __name__ == "__main__":
     mapa(sys.argv[1])
     flechas(sys.argv[1])
@@ -470,3 +515,4 @@ if __name__ == "__main__":
     competidores(sys.argv[1])
     arancel_ponderado(sys.argv[1])
     margenes(sys.argv[1])
+    salto_falso(sys.argv[1])
