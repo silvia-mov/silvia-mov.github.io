@@ -179,8 +179,72 @@ def ahorro(datos):
                    "una estimación: no incluye otros impuestos.", extra={"data": {"transpose": True}})
 
 
+def concentracion(datos):
+    """Curva acumulada: qué parte de lo exportado con acuerdo explican los primeros N productos (2011 y 2025)."""
+    p = pd.read_csv(Path(datos) / "productos_4_digitos.csv", dtype={"PRODUCTO": str}, keep_default_na=False, na_values=[""],
+                    encoding="utf-8-sig")
+    col = {}
+    resumen = {}
+    for a in (2011, 2025):
+        e = p[(p["OPERACION"] == "EXPORTACION") & (p["AÑO"] == a) & (p["CON_ACUERDO_USD"] > 0)].sort_values("CON_ACUERDO_USD", ascending=False)
+        acum = (100 * e["CON_ACUERDO_USD"].cumsum() / e["CON_ACUERDO_USD"].sum()).round(1).tolist()
+        col[str(a)] = acum
+        resumen[a] = (len(e), acum[4], acum[9])
+    n = 40
+    w = pd.DataFrame({"Productos": range(1, n + 1), **{k: v[:n] for k, v in col.items()}})
+    guardar(w, "concentracion_productos")
+    n25, c5, c10 = resumen[2025]
+    return grafico("concentracion", "d3-lines",
+                   f"De {n25} productos exportados con acuerdo en 2025, los 5 primeros son el {c5:.0f}% del valor y los 10 primeros, el {c10:.0f}%",
+                   w, {"intro": "% acumulado de lo exportado con acuerdo, sumando los productos de mayor a menor (partidas de 4 dígitos de la "
+                                f"NCM). En 2011 eran {resumen[2011][0]} productos y los 5 primeros sumaban el {resumen[2011][1]:.0f}%. "
+                                "Pasá el mouse para ver cuánto suman los primeros N.", "number-format": "0.[0]"},
+                   {"custom-colors": {"2011": "#c9b3ca", "2025": "#774d78"},
+                    "lines": {"2011": {"width": "style1"}, "2025": {"width": "style2"}},
+                    "labeling": "right", "label-colors": True, "custom-range-y": ["0", "100"], "y-grid-format": "0%",
+                    "tooltip-number-format": "0.[0]%", "interpolation": "linear", "x-grid": "on", "x-tick-format": "0"},
+                   "Los 5 primeros en 2025: soja en grano, harina y pellets de soja, aceite de soja, maíz y cables eléctricos. "
+                   "Eje horizontal: cantidad de productos (los primeros 40).")
+
+
+def tabla_productos(datos):
+    """Tabla con buscador: cada producto exportado con acuerdo, cuánto se exportó en 2025 y qué parte usó un acuerdo."""
+    p = pd.read_csv(Path(datos) / "productos_4_digitos.csv", dtype={"PRODUCTO": str}, keep_default_na=False, na_values=[""],
+                    encoding="utf-8-sig")
+    e = p[p["OPERACION"] == "EXPORTACION"]
+    a25 = e[e["AÑO"] == 2025].set_index("PRODUCTO")
+    a11 = e[e["AÑO"] == 2011].set_index("PRODUCTO")
+    a25 = a25[a25["TOTAL_USD"] >= 1e5]
+    corto = a25["NOMBRE_CORTO"].fillna("").str.strip()
+    nombre = corto.where(corto != "", a25["DESCRIPCION"].fillna("").str.split(r"[,;.]").str[0].str.strip().str.capitalize())
+    w = pd.DataFrame({"Partida": a25.index, "Producto": nombre.str.slice(0, 60).values,
+                      "Exportado 2025 (mill. USD)": (a25["TOTAL_USD"] / 1e6).round(2).values,
+                      "Con acuerdo 2025 (%)": a25["CON_ACUERDO_PCT"].round(1).values,
+                      "Con acuerdo 2011 (%)": a11["CON_ACUERDO_PCT"].reindex(a25.index).round(1).values,
+                      "Acuerdo más usado": a25["ACUERDO_PRINCIPAL"].replace("", "—").values})
+    w = w.sort_values("Exportado 2025 (mill. USD)", ascending=False)
+    guardar(w, "tabla_productos_2025")
+    return grafico("tabla_productos", "tables", "Buscá un producto: cuánto se exportó en 2025 y qué parte usó un acuerdo", w,
+                   {"intro": "Productos exportados por Paraguay en 2025 (partidas de 4 dígitos de la NCM, desde USD 100.000). Escribí el "
+                             "nombre o el código en el buscador. Ordená tocando el título de una columna.", "number-format": "0,0.[00]"},
+                   {"searchable": True, "perPage": 10, "pagination": {"enabled": True, "position": "bottom"}, "sortTable": True,
+                    "sortBy": "Exportado 2025 (mill. USD)", "sortDirection": "desc", "striped": False, "markdown": False,
+                    "heatmap": {"enabled": True, "mode": "continuous", "stops": "equidistant", "stopCount": 5,
+                                "colors": [{"color": "#f3eef3", "position": 0}, {"color": "#8db2ac", "position": 0.6}, {"color": "#3f6b65", "position": 1}],
+                                "rangeMin": "0", "rangeMax": "100", "hideValues": False},
+                    "columns": {"Con acuerdo 2025 (%)": {"heatmap": {"enabled": True}, "format": "0.[0]"},
+                                "Con acuerdo 2011 (%)": {"heatmap": {"enabled": True}, "format": "0.[0]"},
+                                "Exportado 2025 (mill. USD)": {"format": "0,0.[00]", "heatmap": {"enabled": False}},
+                                "Partida": {"heatmap": {"enabled": False}}, "Producto": {"heatmap": {"enabled": False}},
+                                "Acuerdo más usado": {"heatmap": {"enabled": False}}}},
+                   "Sin dato en 2011: el producto no se exportó ese año o cambió de código.",
+                   extra={"data": {"column-format": {"Partida": {"type": "text", "ignore": False}}}})
+
+
 if __name__ == "__main__":
     mapa(sys.argv[1])
     flechas(sys.argv[1])
     sobre_la_mesa(sys.argv[1])
     ahorro(sys.argv[1])
+    concentracion(sys.argv[1])
+    tabla_productos(sys.argv[1])
