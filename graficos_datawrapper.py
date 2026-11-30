@@ -1141,6 +1141,40 @@ def franja_precios(datos):
                    extra={"data": {"column-format": {"Quincena": {"type": "date"}}}})
 
 
+def mapa_gravedad(datos):
+    """Mapa del modelo de gravedad: lo que Paraguay le vende a cada país comparado con lo esperable (gravedad())."""
+    g = pd.read_csv(SALIDA / "gravedad_paraguay.csv")
+    g = g[(g["ESPERABLE_USD"] >= 1e6) | (g["PARAGUAY_LE_VENDE_USD"] >= 1e6)].copy()   # mercados muy chicos: sin color
+    cats = ["No le compra nada", "Menos de la mitad", "Entre la mitad y el doble", "Entre 2 y 5 veces", "Más de 5 veces"]
+    r = g["REAL_SOBRE_ESPERABLE"]
+    g["CATEGORIA"] = pd.cut(r, [-1, 0, 0.5, 2, 5, 1e9], labels=cats).astype(str)
+    w = pd.DataFrame({"ISO3": g["ISO3"], "País": g["PAIS"], "Compara": g["CATEGORIA"],
+                      "Le vende": (g["PARAGUAY_LE_VENDE_USD"] / 1e6).round(1), "Esperable": (g["ESPERABLE_USD"] / 1e6).round(1),
+                      "Veces": r.round(2)})
+    guardar(w, "mapa_gravedad")
+    colores = dict(zip(cats, ["#4f3050", "#af8eb1", "#f1e3c4", "#8db2ac", "#2f6b62"]))
+    n = w["Compara"].value_counts()
+    return grafico("mapa_gravedad", "d3-maps-choropleth",
+                   f"A {n.get('Menos de la mitad', 0) + n.get('No le compra nada', 0)} de {len(w)} países Paraguay les vende menos de la "
+                   f"mitad de lo esperable por su tamaño y su distancia",
+                   w, {"intro": "Lo que Paraguay le vende a cada país (promedio 2022–2024) comparado con lo que «debería» venderle según el "
+                                "modelo de gravedad: tamaño de su mercado, distancia a Asunción, frontera e idioma. Pasá el mouse o el dedo "
+                                "por un país para ver los montos.",
+                       "source-name": "DNIT (exportaciones de origen paraguayo), Atlas of Economic Complexity (importaciones de cada país) "
+                                      "y Banco Mundial (coordenadas de las capitales), cálculo propio"},
+                   {"basemap": "world-2019", "map-key-attr": "DW_STATE_CODE",
+                    "colorscale": {"enabled": True, "mode": "categorical", "map": colores, "categoryOrder": cats,
+                                   "categoryLabels": {c: c for c in cats}},
+                    "tooltip": {"enabled": True, "title": "{{ país }}",
+                                "body": "Le vende USD {{ FORMAT(le_vende, \"0,0.[0]\") }} millones por año; lo esperable sería "
+                                        "{{ FORMAT(esperable, \"0,0.[0]\") }} millones."},
+                    "legends": {"color": {"enabled": True, "title": "Lo que le vende, frente a lo esperable", "position": "above",
+                                          "size": 170, "orientation": "horizontal"}}},
+                   "Modelo de Poisson (PPML) con 205 países. En gris, los mercados donde lo esperable y lo vendido son menores a USD 1 "
+                   "millón. Es una referencia, no una meta: no mide aranceles, cupos, permisos sanitarios ni relaciones diplomáticas.",
+                   extra={"axes": {"keys": "ISO3", "values": "Compara"}})
+
+
 if __name__ == "__main__":
     mapa(sys.argv[1])
     flechas(sys.argv[1])
@@ -1164,4 +1198,5 @@ if __name__ == "__main__":
     gravedad(sys.argv[1])
     gravedad_carne(sys.argv[1])
     gravedad_soja_cereales(sys.argv[1])
+    mapa_gravedad(sys.argv[1])
     franja_precios(sys.argv[1])
