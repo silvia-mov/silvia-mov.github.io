@@ -1105,6 +1105,42 @@ def gravedad_soja_cereales(datos):
                    extra={"data": {"column-format": {c: {"type": "text"} for c in w.columns}}})
 
 
+def franja_precios(datos):
+    """Derecho variable (o rebaja) del Sistema Andino de Franjas de Precios para los productos marcadores que vende Paraguay,
+    quincena por quincena (circulares de la Secretaría General de la CAN; tabla de python/franja_precios.py del repositorio de
+    textos). Lo aplican Colombia y Ecuador también a Paraguay: los acuerdos solo rebajan el arancel fijo."""
+    q = pd.read_csv(TEXTOS / "docs" / "ace59" / "tablas" / "can_franja_precios_quincenal.csv")
+    q["DESDE"] = pd.to_datetime(q["VIGENCIA_DESDE"])
+    q = q.dropna(subset=["DESDE"])
+    q = q[q["DESDE"] >= "2020-01-01"]
+    nombres = {"Soya en grano": "Soja en grano", "Aceite crudo de soya": "Aceite de soja", "Maíz amarillo": "Maíz amarillo",
+               "Arroz blanco": "Arroz"}
+    q = q[q["PRODUCTO"].isin(nombres)]
+    w = q.pivot_table(index="DESDE", columns="PRODUCTO", values="DERECHO_VARIABLE_PCT").rename(columns=nombres)[list(nombres.values())]
+    guardar(w.reset_index().rename(columns={"DESDE": "QUINCENA_DESDE"}), "franja_precios_derecho_variable")
+    u = w.iloc[-1]
+    w = w.reset_index().rename(columns={"DESDE": "Quincena"})
+    w["Quincena"] = w["Quincena"].dt.strftime("%Y-%m-%d")
+    return grafico("franja_precios", "d3-lines",
+                   f"Con la franja de precios andina, Colombia y Ecuador le suman al maíz {u['Maíz amarillo']:+.0f} puntos de arancel en "
+                   f"diciembre de 2026, aunque Paraguay tenga acuerdo",
+                   w, {"intro": "Derecho variable (si es positivo) o rebaja (si es negativo) que se suma al arancel fijo, quincena por quincena, "
+                                "en puntos porcentuales. Sube cuando el precio internacional cae y baja cuando sube. Los acuerdos de Paraguay "
+                                "con Colombia (ACE 72) y Ecuador (ACE 59) solo rebajan la parte fija.",
+                       "number-format": "+0;-0;0", "number-append": " pp",
+                       "source-name": "Secretaría General de la Comunidad Andina, circulares del Sistema Andino de Franjas de Precios",
+                       "source-url": "https://www.comunidadandina.org/sistema-andino-de-franjas-de-precios-safp/"},
+                   {"labeling": "right", "custom-colors": {"Soja en grano": "#5e8f88", "Aceite de soja": "#8db2ac",
+                                                           "Maíz amarillo": "#774d78", "Arroz": "#e0a458"},
+                    "lines": {k: {"width": "style1"} for k in nombres.values()}, "interpolation": "step-after",
+                    "y-grid-format": "0", "tooltip-number-format": "+0", "x-tick-format": "YYYY"},
+                   "Producto marcador de cada franja (los productos vinculados, como la torta de soja, el maní o el almidón de maíz, "
+                   "siguen al marcador con valores parecidos). Falta la segunda quincena de julio de 2020: la CAN no publicó esa circular. "
+                   "Lo que pesa para Paraguay es poco: unos USD 2,4 millones por año en "
+                   "Ecuador y 0,7 millones en Colombia (2023–2025), sobre todo maní, almidón de maíz y sésamo.",
+                   extra={"data": {"column-format": {"Quincena": {"type": "date"}}}})
+
+
 if __name__ == "__main__":
     mapa(sys.argv[1])
     flechas(sys.argv[1])
@@ -1128,3 +1164,4 @@ if __name__ == "__main__":
     gravedad(sys.argv[1])
     gravedad_carne(sys.argv[1])
     gravedad_soja_cereales(sys.argv[1])
+    franja_precios(sys.argv[1])
