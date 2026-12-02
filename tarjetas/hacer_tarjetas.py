@@ -147,6 +147,13 @@ def miniaturas(raiz):
         h.write_text(html(et, tit, sub, il, TEMAS["light"]).replace("width:1200px;height:560px", "width:1280px;height:640px")
                      .replace(".der svg{{width:330px;height:270px".replace("{{", "{"), ".der svg{width:360px;height:295px"), encoding="utf-8")
         lista.append([str(h), str(raiz / repo / "docs" / "img" / f"{MINI[(repo, nombre)]}.png")])
+    # La página principal (portafolio)
+    h = tmp / "principal_mini.html"
+    h.write_text(html("Portafolio de datos abiertos", "Comercio exterior de Paraguay, *en datos abiertos*",
+                      "Acuerdos, aduana, normas del MERCOSUR, nomenclatura y una tesis.", "comercio", TEMAS["light"])
+                 .replace("width:1200px;height:560px", "width:1280px;height:640px")
+                 .replace(".der svg{width:330px;height:270px", ".der svg{width:360px;height:295px"), encoding="utf-8")
+    lista.append([str(h), str(raiz / "silvia-mov.github.io" / "img" / "miniatura_index.png")])
     (tmp / "lista.json").write_text(json.dumps(lista))
     (tmp / "render.js").write_text(NODE.replace("width:1200,height:560", "width:1280,height:640"))
     subprocess.run(["node", str(tmp / "render.js"), str(tmp / "lista.json")], check=True)
