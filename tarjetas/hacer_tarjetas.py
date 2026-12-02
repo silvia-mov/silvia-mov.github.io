@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 import json
+import re
 import subprocess
 import tempfile
 
@@ -95,6 +96,7 @@ TEMAS = {"light": dict(g1=G3, g2=V3, t="#1d1a1c", r=V, s="#5b5160", pill="#fff",
 
 def html(et, tit, sub, ilus, k):
     tit = tit.replace("*", "<em>", 1).replace("*", "</em>", 1)
+    sub = re.sub(r"(\d{4}–\d{4})", r'<span style="white-space:nowrap">\1</span>', sub)  # que los años no se corten
     return f'''<!doctype html><html><head><meta charset="utf-8">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
 <style>html,body{{margin:0}}body{{width:1200px;height:560px;background:linear-gradient(120deg,{k["g1"]},{k["g2"]});font-family:"Source Sans 3";display:flex;align-items:center;box-sizing:border-box;padding:0 70px}}
@@ -125,5 +127,31 @@ def main(raiz):
     subprocess.run(["node", str(tmp / "render.js"), str(tmp / "lista.json")], check=True)
 
 
+# Miniaturas para compartir (og:image, 1280×640, versión clara): archivo de la tarjeta -> archivo de la miniatura
+MINI = {("comercio-exterior-paraguay-dnit-mic", "tarjeta"): "miniatura_index",
+        ("comercio-exterior-paraguay-dnit-mic", "tarjeta_aduana"): "miniatura_aduana",
+        ("paraguay-exports-industrial-policy", "tarjeta"): "miniatura_index",
+        ("normativa-mercosur", "tarjeta"): "miniatura_index",
+        ("nomenclaturas-y-correlaciones-del-mercosur", "tarjeta"): "miniatura_index",
+        ("nomenclaturas-y-correlaciones-del-mercosur", "tarjeta_listas"): "miniatura_listas"}
+
+
+def miniaturas(raiz):
+    raiz = Path(raiz)
+    tmp = Path(tempfile.mkdtemp())
+    lista = []
+    for repo, nombre, et, tit, sub, il in TARJ:
+        if (repo, nombre) not in MINI:
+            continue
+        h = tmp / f"{repo}_{nombre}_mini.html"
+        h.write_text(html(et, tit, sub, il, TEMAS["light"]).replace("width:1200px;height:560px", "width:1280px;height:640px")
+                     .replace(".der svg{{width:330px;height:270px".replace("{{", "{"), ".der svg{width:360px;height:295px"), encoding="utf-8")
+        lista.append([str(h), str(raiz / repo / "docs" / "img" / f"{MINI[(repo, nombre)]}.png")])
+    (tmp / "lista.json").write_text(json.dumps(lista))
+    (tmp / "render.js").write_text(NODE.replace("width:1200,height:560", "width:1280,height:640"))
+    subprocess.run(["node", str(tmp / "render.js"), str(tmp / "lista.json")], check=True)
+
+
 if __name__ == "__main__":
     main(sys.argv[1] if len(sys.argv) > 1 else "..")
+    miniaturas(sys.argv[1] if len(sys.argv) > 1 else "..")
