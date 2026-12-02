@@ -78,7 +78,7 @@ TARJ = [  # repositorio, archivo, etiqueta, título (con *resaltado*), subtítul
     ("paraguay-exports-industrial-policy", "tarjeta", "Tesis · políticas industriales", "¿Un acuerdo comercial *protege* a Paraguay?",
      "Subsidios de los socios y exportaciones paraguayas, 2012–2022.", "tesis"),
     ("normativa-mercosur", "tarjeta", "Normativa del MERCOSUR", "Preguntale a *Commun[ia]* por las normas",
-     "Las 1.130 decisiones del Consejo del Mercado Común, 1991–2026.", "normativa"),
+     "5.244 normas de 1991 a 2026: decisiones, resoluciones y directivas.", "normativa"),
     ("nomenclaturas-y-correlaciones-del-mercosur", "tarjeta", "Nomenclatura Común del MERCOSUR", "Cada código NCM, de *cualquier año* a hoy",
      "Versiones 2002–2026 y tablas de correlación encadenadas.", "nomenclaturas"),
     ("nomenclaturas-y-correlaciones-del-mercosur", "tarjeta_listas", "Listas de la nomenclatura · Paraguay", "Qué productos tienen un arancel *especial*",
