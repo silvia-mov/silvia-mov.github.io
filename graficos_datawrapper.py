@@ -541,7 +541,7 @@ def orientacion(datos):
     r = pd.DataFrame({"Socio": [nombre_es(c) for c in iso3],
                       "Crecimiento de lo que compra al mundo (% anual)": (100 * ((d["MB"] / d["MA"]) ** 0.1 - 1)).round(1).values,
                       "Crecimiento de lo que le vende Paraguay (% anual)": (100 * ((d["XB"] / d["XA"]) ** 0.1 - 1)).round(1).values,
-                      "Le vende Paraguay (mill. USD por año, 2022–2024)": (d["XB"] / 1e6).round(1).values})
+                      "Le vende Paraguay (mill. USD anuales 2022 a 2024)": (d["XB"] / 1e6).round(1).values})
     r["Paraguay"] = ["Gana lugar" if y > x_ else "Pierde lugar" for x_, y in zip(r.iloc[:, 1], r.iloc[:, 2])]
     guardar(r, "orientacion_geografica")
     cx, cy = r.columns[1], r.columns[2]
@@ -560,7 +560,7 @@ def orientacion(datos):
                     "regression": False, "custom-lines": "-5,-5,12,12 @color:#888 @width:1 @dashed",
                     "tooltip": {"body": "Compra al mundo: {{ crecimiento_de_lo_que_compra_al_mundo_anual }}% por año<br>"
                                         "Le compra a Paraguay: {{ crecimiento_de_lo_que_le_vende_paraguay_anual }}% por año<br>"
-                                        "USD {{ le_vende_paraguay_mill_usd_por_ano_20222024 }} mill. por año",
+                                        "USD {{ le_vende_paraguay_mill_usd_anuales_2022_a_2024 }} mill. por año",
                                 "title": "{{ socio }}", "sticky": True, "enabled": True}},
                    "Crecimiento anual promedio entre los promedios de 2012–2014 y 2022–2024. Lo de Argentina incluye la soja que se "
                    "procesa allá y la electricidad.",
@@ -945,8 +945,8 @@ def gravedad(datos):
     guardar(pd.DataFrame({"VARIABLE": m.params.index, "COEFICIENTE": m.params.values.round(3), "EE_ROBUSTO": m.bse.values.round(3),
                           "P": m.pvalues.values.round(4)}), "gravedad_paraguay_coeficientes")
     v = d[(d["ESPERABLE_USD"] >= 5e6) | (d["PARAGUAY_LE_VENDE_USD"] >= 5e6)]
-    w = pd.DataFrame({"País": v["PAIS"], "Esperable (mill. USD por año)": (v["ESPERABLE_USD"] / 1e6).round(1),
-                      "Le vende Paraguay (mill. USD por año)": (v["PARAGUAY_LE_VENDE_USD"] / 1e6).clip(lower=0.1).round(1),
+    w = pd.DataFrame({"Pais": v["PAIS"], "Esperable (mill. USD anuales)": (v["ESPERABLE_USD"] / 1e6).round(1),
+                      "Le vende Paraguay (mill. USD anuales)": (v["PARAGUAY_LE_VENDE_USD"] / 1e6).clip(lower=0.1).round(1),
                       "Real / esperable": v["REAL_SOBRE_ESPERABLE"].round(2)})
     b = d.set_index("PAIS")
     pct = lambda n: f"{100 * b.loc[n, 'REAL_SOBRE_ESPERABLE']:.0f}%"
@@ -965,13 +965,13 @@ def gravedad(datos):
                                    "Israel", "Países Bajos", "China", "Uruguay"],
                     "custom-lines": "0.5,0.5,10000,10000 @color:#888 @width:1 @dashed",
                     "tooltip": {"title": "{{ pais }}", "enabled": True, "sticky": True,
-                                "body": "Le vende Paraguay: USD {{ le_vende_paraguay_mill_usd_por_ano }} mill.<br>"
-                                        "Esperable: USD {{ esperable_mill_usd_por_ano }} mill.<br>Real / esperable: {{ real_esperable }}"}},
+                                "body": "Le vende Paraguay: USD {{ le_vende_paraguay_mill_usd_anuales }} mill.<br>"
+                                        "Esperable: USD {{ esperable_mill_usd_anuales }} mill.<br>Real / esperable: {{ real_esperable }}"}},
                    "Modelo de Poisson (PPML) con los 205 países con datos, incluidos los que no le compran nada a Paraguay. Es una "
                    "referencia, no una meta: no mide aranceles, cupos ni permisos sanitarios, que explican buena parte de las "
                    "diferencias (por ejemplo, la carne paraguaya no entra a China). Los países lejos de la diagonal lo están con distintas "
                    "versiones del modelo; Bolivia y España no, por eso no se destacan. Los países en 0,1 no le compraron nada a Paraguay.",
-                   extra={"axes": {"x": "Esperable (mill. USD por año)", "y": "Le vende Paraguay (mill. USD por año)", "labels": "País"}})
+                   extra={"axes": {"x": "Esperable (mill. USD anuales)", "y": "Le vende Paraguay (mill. USD anuales)", "labels": "Pais"}})
 
 
 GRUPOS_GRAVEDAD = {"Carne bovina": ["0201", "0202", "0206"], "Complejo sojero": ["1201", "1507", "2304"],
@@ -1045,8 +1045,8 @@ def gravedad_carne(datos):
     t = gravedad_sectores(datos)
     c = t[t["GRUPO"] == "Carne bovina"].set_index("PAIS")
     v = c[(c["ESPERABLE_USD"] >= 3e6) | (c["PARAGUAY_LE_VENDE_USD"] >= 3e6)]
-    w = pd.DataFrame({"País": v.index, "Esperable (mill. USD por año)": (v["ESPERABLE_USD"] / 1e6).round(1).values,
-                      "Le vende Paraguay (mill. USD por año)": (v["PARAGUAY_LE_VENDE_USD"] / 1e6).clip(lower=0.1).round(1).values,
+    w = pd.DataFrame({"Pais": v.index, "Esperable (mill. USD anuales)": (v["ESPERABLE_USD"] / 1e6).round(1).values,
+                      "Le vende Paraguay (mill. USD anuales)": (v["PARAGUAY_LE_VENDE_USD"] / 1e6).clip(lower=0.1).round(1).values,
                       "Real / esperable": v["REAL_SOBRE_ESPERABLE"].round(2).values})
     pct = lambda n: f"{100 * c.loc[n, 'REAL_SOBRE_ESPERABLE']:.0f}%"
     veces = lambda n: f"{c.loc[n, 'REAL_SOBRE_ESPERABLE']:.0f}"
@@ -1064,13 +1064,13 @@ def gravedad_carne(datos):
                                    "México", "Hong Kong", "Italia", "Países Bajos"],
                     "custom-lines": "0.1,0.1,10000,10000 @color:#888 @width:1 @dashed",
                     "tooltip": {"title": "{{ pais }}", "enabled": True, "sticky": True,
-                                "body": "Le vende Paraguay: USD {{ le_vende_paraguay_mill_usd_por_ano }} mill.<br>"
-                                        "Esperable: USD {{ esperable_mill_usd_por_ano }} mill.<br>Real / esperable: {{ real_esperable }}"}},
+                                "body": "Le vende Paraguay: USD {{ le_vende_paraguay_mill_usd_anuales }} mill.<br>"
+                                        "Esperable: USD {{ esperable_mill_usd_anuales }} mill.<br>Real / esperable: {{ real_esperable }}"}},
                    "Partidas 0201, 0202 y 0206. Chile, el mayor comprador, es el círculo de arriba a la derecha (1,6 veces lo esperable). "
                    "Los resultados son casi iguales en tres versiones del modelo. Los países en 0,1 no le "
                    "compraron nada a Paraguay. El modelo no mide permisos sanitarios ni relaciones diplomáticas (Paraguay no tiene "
                    "relaciones con China), que explican buena parte de esas diferencias.",
-                   extra={"axes": {"x": "Esperable (mill. USD por año)", "y": "Le vende Paraguay (mill. USD por año)", "labels": "País"}})
+                   extra={"axes": {"x": "Esperable (mill. USD anuales)", "y": "Le vende Paraguay (mill. USD anuales)", "labels": "Pais"}})
 
 
 def gravedad_soja_cereales(datos):
@@ -1148,7 +1148,7 @@ def mapa_gravedad(datos):
     cats = ["No le compra nada", "Menos de la mitad", "Entre la mitad y el doble", "Entre 2 y 5 veces", "Más de 5 veces"]
     r = g["REAL_SOBRE_ESPERABLE"]
     g["CATEGORIA"] = pd.cut(r, [-1, 0, 0.5, 2, 5, 1e9], labels=cats).astype(str)
-    w = pd.DataFrame({"ISO3": g["ISO3"], "País": g["PAIS"], "Compara": g["CATEGORIA"],
+    w = pd.DataFrame({"ISO3": g["ISO3"], "Pais": g["PAIS"], "Compara": g["CATEGORIA"],
                       "Le vende": (g["PARAGUAY_LE_VENDE_USD"] / 1e6).round(1), "Esperable": (g["ESPERABLE_USD"] / 1e6).round(1),
                       "Veces": r.round(2)})
     guardar(w, "mapa_gravedad")
@@ -1165,7 +1165,7 @@ def mapa_gravedad(datos):
                    {"basemap": "world-2019", "map-key-attr": "DW_STATE_CODE",
                     "colorscale": {"enabled": True, "mode": "categorical", "map": colores, "categoryOrder": cats,
                                    "categoryLabels": {c: c for c in cats}},
-                    "tooltip": {"enabled": True, "title": "{{ país }}",
+                    "tooltip": {"enabled": True, "title": "{{ pais }}",
                                 "body": "Le vende USD {{ FORMAT(le_vende, \"0,0.[0]\") }} millones por año; lo esperable sería "
                                         "{{ FORMAT(esperable, \"0,0.[0]\") }} millones."},
                     "legends": {"color": {"enabled": True, "title": "Lo que le vende, frente a lo esperable", "position": "above",
