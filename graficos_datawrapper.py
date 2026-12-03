@@ -90,8 +90,8 @@ def mapa(datos):
                    {"basemap": "world-2019", "map-key-attr": "DW_STATE_CODE",
                     "colorscale": {"enabled": True, "mode": "continuous", "interpolation": "equidistant", "stops": "equidistant",
                                    "stopCount": 4, "rangeMin": 0, "rangeMax": 100, "rangeCenter": "", "customStops": [],
-                                   "colors": [{"color": "#efe9ee", "position": 0}, {"color": "#af8eb1", "position": 0.5},
-                                              {"color": "#4f3050", "position": 1}]},
+                                   "colors": [{"color": "#f6f1f1", "position": 0}, {"color": "#d8a7b1", "position": 0.5},
+                                              {"color": "#6e2f42", "position": 1}]},
                     "tooltip": {"enabled": True, "title": "{{ pais }}",
                                 "body": "Exportó USD {{ FORMAT(exportado, \"0,0.[0]\") }} millones; con acuerdo, "
                                         "{{ FORMAT(pct, \"0.[0]\") }}%."},
@@ -114,7 +114,7 @@ def flechas(datos):
                    {"intro": "% de lo exportado a cada socio que entró con preferencia arancelaria. La flecha va de 2011 a 2025.",
                     "number-format": "0.[0]", "number-append": "%"},
                    {"range-extent": "custom", "custom-range": ["0", "100"], "show-color-key": True, "range-value-labels": "both",
-                    "label-first-range": True, "base-color": "#5e8f88", "thick": True, "sort-range": {"enabled": False}},
+                    "label-first-range": True, "base-color": "#3c6e71", "thick": True, "sort-range": {"enabled": False}},
                    "Socios con acuerdo vigente y al menos USD 20 millones exportados en 2025.")
 
 
@@ -153,7 +153,7 @@ def sobre_la_mesa(datos):
                              "soja en su mayoría van a procesarse o a reembarcarse en puertos de esos países, y así no pagan arancel aunque "
                              "no usen el acuerdo. En los <b>otros productos</b> (carne, arroz, trigo, agroquímicos, lácteos) es más "
                              "probable que el importador haya pagado arancel sin necesidad.", "number-format": "0,0"},
-                   {"custom-colors": {"Soja, maíz y derivados": "#c9b3ca", "Otros productos": "#774d78"}, "show-color-key": True,
+                   {"custom-colors": {"Soja, maíz y derivados": "#e3c3ca", "Otros productos": "#a4546b"}, "show-color-key": True,
                     "y-grid-format": "0,0", "tooltip-number-format": "0,0.[0]"},
                    "Años completos. Granos y derivados: partidas 1201, 1005, 1507, 2304, 1205 y 1208. El destino es el declarado en el "
                    "despacho; la DNIT no informa si el comprador pagó arancel.", extra={"data": {"transpose": True}})
@@ -173,7 +173,7 @@ def ahorro(datos):
                              "que pagó ese año el mismo producto importado sin acuerdo (o, si nadie lo importó sin acuerdo, por el Arancel "
                              "Externo Común).", "number-format": "0,0",
                     "source-name": "DNIT, despachos de importación (cálculo propio)"},
-                   {"custom-colors": {"Ahorrado por usar un acuerdo": "#5e8f88", "Arancel pagado": "#c9b3ca"},
+                   {"custom-colors": {"Ahorrado por usar un acuerdo": "#3c6e71", "Arancel pagado": "#e3c3ca"},
                     "show-color-key": True, "grouped-columns": True, "y-grid-format": "0,0", "tooltip-number-format": "0,0.[0]"},
                    "Años completos. El arancel pagado es el derecho de importación de todos los despachos definitivos. El ahorro es "
                    "una estimación: no incluye otros impuestos.", extra={"data": {"transpose": True}})
@@ -199,7 +199,7 @@ def concentracion(datos):
                    w, {"intro": "% acumulado de lo exportado con acuerdo, sumando los productos de mayor a menor (partidas de 4 dígitos de la "
                                 f"NCM). En 2011 eran {resumen[2011][0]} productos y los 5 primeros sumaban el {resumen[2011][1]:.0f}%. "
                                 "Pasá el mouse para ver cuánto suman los primeros N.", "number-format": "0.[0]"},
-                   {"custom-colors": {"2011": "#c9b3ca", "2025": "#774d78"},
+                   {"custom-colors": {"2011": "#e3c3ca", "2025": "#a4546b"},
                     "lines": {"2011": {"width": "style1"}, "2025": {"width": "style1"}},
                     "labeling": "right", "label-colors": True, "custom-range-y": ["0", "100"], "y-grid-format": "0%",
                     "tooltip-number-format": "0.[0]%", "interpolation": "linear", "x-grid": "on", "x-tick-format": "0"},
@@ -230,7 +230,7 @@ def tabla_productos(datos):
                    {"searchable": True, "perPage": 10, "pagination": {"enabled": True, "position": "bottom"}, "sortTable": True,
                     "sortBy": "Exportado 2025 (mill. USD)", "sortDirection": "desc", "striped": False, "markdown": False,
                     "heatmap": {"enabled": True, "mode": "continuous", "stops": "equidistant", "stopCount": 5,
-                                "colors": [{"color": "#f3eef3", "position": 0}, {"color": "#8db2ac", "position": 0.6}, {"color": "#3f6b65", "position": 1}],
+                                "colors": [{"color": "#f6f1f1", "position": 0}, {"color": "#8fb8ba", "position": 0.6}, {"color": "#284b63", "position": 1}],
                                 "rangeMin": "0", "rangeMax": "100", "hideValues": False},
                     "columns": {"Con acuerdo 2025 (%)": {"heatmap": {"enabled": True}, "format": "0.[0]"},
                                 "Con acuerdo 2011 (%)": {"heatmap": {"enabled": True}, "format": "0.[0]"},
@@ -262,7 +262,7 @@ def precio_cantidad(datos):
                    f"({u['Toneladas'] - 100:.0f}% más) y no tanto porque vende más caro ({u['Precio por tonelada'] - 100:.0f}% más)", w,
                    {"intro": f"Exportaciones de Paraguay, índice {t.index[0]} = 100. El valor en dólares es las toneladas por el precio "
                              "promedio de cada tonelada. Pasá el mouse para ver cada año.", "number-format": "0.[0]"},
-                   {"custom-colors": {"Valor en dólares": "#774d78", "Toneladas": "#5e8f88", "Precio por tonelada": "#c9a6cb"},
+                   {"custom-colors": {"Valor en dólares": "#a4546b", "Toneladas": "#3c6e71", "Precio por tonelada": "#e3c3ca"},
                     "lines": {"Valor en dólares": {"width": "style1"}, "Toneladas": {"width": "style1"},
                               "Precio por tonelada": {"width": "style1"}},
                     "labeling": "right", "label-colors": True, "label-margin": 140, "y-grid-format": "0", "tooltip-number-format": "0.[0]",
@@ -319,12 +319,12 @@ def aranceles_por_sector(datos):
                    {"searchable": False, "perPage": 25, "sortTable": True, "sortBy": "Paraguay les vende (mill. USD por año)",
                     "sortDirection": "desc", "markdown": False,
                     "heatmap": {"enabled": True, "mode": "continuous", "stops": "equidistant", "stopCount": 5,
-                                "colors": [{"color": "#f3eef3", "position": 0}, {"color": "#af8eb1", "position": 0.5},
-                                           {"color": "#4f3050", "position": 1}],
+                                "colors": [{"color": "#f6f1f1", "position": 0}, {"color": "#d8a7b1", "position": 0.5},
+                                           {"color": "#6e2f42", "position": 1}],
                                 "rangeMin": "0", "rangeMax": "30", "hideValues": False},
                     "columns": {**{n: {"heatmap": {"enabled": True}, "format": "0.[0]", "append": "%"} for n, *_ in SOCIOS5},
                                 "Paraguay les vende (mill. USD por año)": {"heatmap": {"enabled": False}, "format": "0,0.[0]",
-                                                                          "showAsBar": True, "barColor": "#5e8f88", "barColorNegative": False},
+                                                                          "showAsBar": True, "barColor": "#3c6e71", "barColorNegative": False},
                                 "Sector": {"heatmap": {"enabled": False}}}},
                    "Promedio simple de las subpartidas de 6 dígitos de cada sector. En Ecuador, los aranceles específicos (por kilo o por "
                    "par) están convertidos a porcentaje por la OMC y pueden pasar de 100%.")
@@ -359,8 +359,8 @@ def competidores(datos):
                                 "source-url": "https://silvia-mov.github.io/textos-acuerdos-paraguay/"},
                    {"searchable": False, "perPage": 20, "sortTable": False, "markdown": False,
                     "heatmap": {"enabled": True, "mode": "continuous", "stops": "equidistant", "stopCount": 5,
-                                "colors": [{"color": "#f3eef3", "position": 0}, {"color": "#af8eb1", "position": 0.5},
-                                           {"color": "#4f3050", "position": 1}], "rangeMin": "0", "rangeMax": "14", "hideValues": False},
+                                "colors": [{"color": "#f6f1f1", "position": 0}, {"color": "#d8a7b1", "position": 0.5},
+                                           {"color": "#6e2f42", "position": 1}], "rangeMin": "0", "rangeMax": "14", "hideValues": False},
                     "columns": {**{c: {"heatmap": {"enabled": True}, "format": "0.[00]", "append": "%"} for c in cols},
                                 "Quién paga": {"heatmap": {"enabled": False}}}},
                    "Promedios simples. Celda vacía: la OMC no registra un acuerdo de ese país con ese mercado (la base no incluye los "
@@ -413,7 +413,7 @@ def arancel_ponderado(datos):
                        "number-format": "0.[0]", "number-append": "%",
                        "source-name": "DNIT (exportaciones de origen paraguayo 2023–2025) y OMC (arancel NMF aplicado 2026), cálculo propio",
                        "source-url": "https://silvia-mov.github.io/textos-acuerdos-paraguay/"},
-                   {"custom-colors": {"Se evitó usando el acuerdo": "#5e8f88", "Se pagó (el envío no usó el acuerdo)": "#c9b3ca"},
+                   {"custom-colors": {"Se evitó usando el acuerdo": "#3c6e71", "Se pagó (el envío no usó el acuerdo)": "#e3c3ca"},
                     "show-color-key": True, "value-label-format": "0%", "show-value-labels": True, "sort-bars": False,
                     "stack-percentages": False},
                    f"Arancel = arancel general (NMF) de cada producto a 6 dígitos por lo vendido, sumado. Es el arancel que paga el comprador, "
@@ -451,7 +451,7 @@ def margenes(datos):
                                 "productos que no vendía y países a los que no les vendía nada (<b>margen extensivo</b>).",
                        "number-format": "0,0", "source-name": "DNIT, despachos de exportación 2011–2025 (cálculo propio)",
                        "source-url": "https://silvia-mov.github.io/comercio-exterior-paraguay-acuerdos/"},
-                   {"custom-colors": {N[0]: "#d9cbd9", N[1]: "#5e8f88", N[2]: "#774d78", N[3]: "#e0a458"},
+                   {"custom-colors": {N[0]: "#e8dfe0", N[1]: "#3c6e71", N[2]: "#a4546b", N[3]: "#e0a458"},
                     "show-color-key": True, "y-grid-format": "0,0", "tooltip-number-format": "0,0", "value-labels": "hide"},
                    "Producto: partida a 4 dígitos del Sistema Armonizado. A 6 dígitos, los cambios de código de 2012, 2017 y 2022 harían "
                    "parecer «nueva» a la soja en grano, por ejemplo. Se cuenta como nuevo lo que no se vendió en 2011, aunque se haya "
@@ -479,7 +479,7 @@ def salto_falso(datos):
                  w, {"intro": "Parte de las exportaciones de cada año declarada con un código NCM que no se usó el año anterior. Si se compara "
                               "código por código, ese valor aparece como «nuevo» y lo viejo como «perdido», aunque se venda lo mismo.",
                      "number-format": "0.[0]", "number-append": "%"},
-                 {"base-color": "#774d78", "valueLabels": {"show": "always", "format": "0.[0]%"}, "y-grid-format": "0%",
+                 {"base-color": "#a4546b", "valueLabels": {"show": "always", "format": "0.[0]%"}, "y-grid-format": "0%",
                   "highlighted-series": [], "show-value-labels": True},
                  "En 2012 entró en vigor la V Enmienda del Sistema Armonizado y la NCM cambió. La de 2017 y la de 2022 tocaron menos de lo "
                  "que vende Paraguay. Las tablas de correlación permiten seguir cada producto: "
@@ -495,7 +495,7 @@ def salto_falso(datos):
                  "La soja en grano no desapareció en 2012: solo cambió de código",
                  t, {"intro": "Exportaciones de soja en grano de origen paraguayo según el código NCM declarado, millones de USD.",
                      "number-format": "0,0"},
-                 {"labeling": "right", "custom-colors": {"Código viejo 1201.00.90": "#774d78", "Código nuevo 1201.90.00": "#5e8f88"},
+                 {"labeling": "right", "custom-colors": {"Código viejo 1201.00.90": "#a4546b", "Código nuevo 1201.90.00": "#3c6e71"},
                   "lines": {"Código viejo 1201.00.90": {"width": "style1"}, "Código nuevo 1201.90.00": {"width": "style1"}},
                   "y-grid-format": "0,0", "tooltip-number-format": "0,0", "interpolation": "linear"},
                  "Desde 2012 la NCM separa la soja para siembra (1201.10.00) del resto (1201.90.00). A 4 dígitos (partida 1201) la serie "
@@ -554,7 +554,7 @@ def orientacion(datos):
                        "Harvard Growth Lab (importaciones de cada país), cálculo propio"},
                    {"x-axis": {"range": ["-5", "12"], "ticks": [], "log": False}, "y-axis": {"range": ["-15", "40"], "ticks": [], "log": False},
                     "size": "dynamic", "max-size": 45, "fixed-size": 5, "responsive-symbol-size": True,
-                    "base-color": "#774d78", "show-color-key": False,
+                    "base-color": "#a4546b", "show-color-key": False,
                     "add-labels": ["Argentina", "Brasil", "Chile", "Uruguay", "Rusia", "Vietnam", "Taiwán", "Estados Unidos", "Singapur"],
                     "auto-labels": False, "label-format": "", "opacity": 0.75, "outlines": True,
                     "regression": False, "custom-lines": "-5,-5,12,12 @color:#888 @width:1 @dashed",
@@ -597,7 +597,7 @@ def solapamiento(datos):
                     "number-format": "0.[0]", "number-append": "%",
                     "source-name": "DNIT, exportaciones de origen paraguayo e importaciones por país de origen (cálculo propio)"},
                    {"range-extent": "custom", "custom-range": ["0", "9"], "x-grid-format": "0%", "show-color-key": True,
-                    "range-value-labels": "both", "label-first-range": True, "base-color": "#5e8f88", "thick": True, "sort-ranges": True},
+                    "range-value-labels": "both", "label-first-range": True, "base-color": "#3c6e71", "thick": True, "sort-ranges": True},
                    "Productos a 6 dígitos del Sistema Armonizado, promedios de tres años. Con Brasil, el ida y vuelta viene sobre todo de "
                    "la maquila (autopartes, cables, textiles).")
 
@@ -646,8 +646,8 @@ def terminos_intercambio(datos):
                    w, {"intro": "Índices de precios por kilo, 2011 = 100. Los <b>términos de intercambio</b> dividen el precio de lo que vende "
                                 "Paraguay por el de lo que compra: debajo de 100, cada tonelada exportada alcanza para comprar menos que en 2011.",
                        "number-format": "0.[0]", "source-name": "DNIT, despachos de exportación (origen paraguayo) e importación (cálculo propio)"},
-                   {"labeling": "right", "custom-colors": {"Precio de lo que vende": "#5e8f88", "Precio de lo que compra": "#c9b3ca",
-                                                           "Términos de intercambio": "#774d78"},
+                   {"labeling": "right", "custom-colors": {"Precio de lo que vende": "#3c6e71", "Precio de lo que compra": "#e3c3ca",
+                                                           "Términos de intercambio": "#a4546b"},
                     "lines": {"Términos de intercambio": {"width": "style1"}, "Precio de lo que vende": {"width": "style2"},
                               "Precio de lo que compra": {"width": "style2"}},
                     "y-grid-format": "0", "tooltip-number-format": "0.[0]", "interpolation": "linear",
@@ -786,7 +786,7 @@ def ventaja_competidores(datos):
                 "source-name": "DNIT (exportaciones 2023–2025), UN Comtrade (importaciones de cada mercado 2023–2024) y OMC (aranceles 2026), cálculo propio",
                 "source-url": "https://silvia-mov.github.io/textos-acuerdos-paraguay/"},
             {"range-extent": "custom", "custom-range": ["0", "20"], "show-color-key": True, "range-value-labels": "both",
-             "label-first-range": True, "base-color": "#774d78", "thick": True},
+             "label-first-range": True, "base-color": "#a4546b", "thick": True},
             "Productos a 6 dígitos que suman el 95% de lo que Paraguay le vende a cada mercado, ponderados por ese valor. Arancel de "
             "cada competidor: el general (NMF) si no tiene acuerdo; si tiene, el promedio de su acuerdo según la OMC, o 0% en los "
             "acuerdos que esa base no trae y ya liberan casi todo (MERCOSUR, Comunidad Andina, Estados Unidos y Unión Europea con "
@@ -817,9 +817,9 @@ def ranking_productos(datos):
     w = w[[nombres[k] for k in nombres]].rename_axis("Año").reset_index()
     w["Año"] = w["Año"].astype(str)
     u = t.set_index(["SA4", "AÑO"])["PUESTO"]
-    gris = "#cfc6cf"
+    gris = "#e8dfe0"
     colores = {n: gris for n in nombres.values()}
-    colores.update({"Cables eléctricos": "#5e8f88", "Azúcar": "#774d78", "Cueros": "#b07aa1"})
+    colores.update({"Cables eléctricos": "#3c6e71", "Azúcar": "#a4546b", "Cueros": "#c48394"})
     return grafico("ranking", "d3-lines",
                    f"Los cables eléctricos subieron del puesto {u[('8544', 2011)]} al {u[('8544', 2025)]} entre lo que más vende Paraguay; "
                    f"el azúcar y los cueros salieron del grupo de cabeza",
@@ -867,7 +867,7 @@ def reparto_aranceles(datos):
                        "number-format": "0.[0]", "number-append": "%",
                        "source-name": "OMC (arancel NMF aplicado 2026) y DNIT (exportaciones de origen paraguayo 2023–2025), cálculo propio",
                        "source-url": "https://silvia-mov.github.io/textos-acuerdos-paraguay/"},
-                   {"custom-colors": dict(zip(tramos, ["#eef3f2", "#d9cbd9", "#bfa5c0", "#9c779e", "#774d78", "#4f3050"])),
+                   {"custom-colors": dict(zip(tramos, ["#f1ebeb", "#e8dfe0", "#e3c3ca", "#c48394", "#a4546b", "#6e2f42"])),
                     "show-color-key": True, "value-label-format": "0%", "show-value-labels": True, "sort-bars": False,
                     "thick": False, "block-labels": False},
                    "Productos a 6 dígitos del Sistema Armonizado. Chile cobra 6% a casi todo. En Ecuador, los aranceles por kilo o por "
@@ -892,8 +892,8 @@ def apertura(datos):
     a = d[d["AÑO"] == anio].sort_values("APERTURA_PCT_PIB", ascending=False)
     w = pd.DataFrame({"País": a["PAIS"], f"Comercio / PIB {anio}": a["APERTURA_PCT_PIB"].round(1)})
     b = a.set_index("ISO3")["APERTURA_PCT_PIB"]
-    colores = {n: "#c9b3ca" for n in w["País"]}
-    colores.update({"Paraguay": "#774d78", "América Latina y el Caribe": "#9aa5a3", "Mundo": "#9aa5a3"})
+    colores = {n: "#e3c3ca" for n in w["País"]}
+    colores.update({"Paraguay": "#a4546b", "América Latina y el Caribe": "#8c8486", "Mundo": "#8c8486"})
     return grafico("apertura", "d3-bars",
                    f"El comercio de Paraguay equivale al {b['PRY']:.0f}% de su PIB: más del doble que en Brasil y casi el triple que en "
                    f"Argentina",
@@ -959,7 +959,7 @@ def gravedad(datos):
                        "number-format": "0,0.[0]", "source-name": "DNIT (exportaciones de origen paraguayo), Atlas of Economic Complexity "
                        "(importaciones de cada país) y Banco Mundial (coordenadas de las capitales), cálculo propio"},
                    {"x-axis": {"range": ["0.5", "10000"], "log": True, "ticks": ["1", "10", "100", "1000", "10000"]}, "y-axis": {"range": ["0.1", "10000"], "log": True, "ticks": ["0.1", "1", "10", "100", "1000", "10000"]},
-                    "base-color": "#774d78", "show-color-key": False, "fixed-size": 6, "size": "fixed", "opacity": 0.75,
+                    "base-color": "#a4546b", "show-color-key": False, "fixed-size": 6, "size": "fixed", "opacity": 0.75,
                     "outlines": True, "auto-labels": False,
                     "add-labels": ["Brasil", "Chile", "Estados Unidos", "México", "Perú", "Colombia", "Taiwán", "Rusia",
                                    "Israel", "Países Bajos", "China", "Uruguay"],
@@ -1058,7 +1058,7 @@ def gravedad_carne(datos):
                                 "mundo y la distancia. Vertical: lo que le vende de verdad.",
                        "number-format": "0,0.[0]", "source-name": "DNIT (exportaciones de origen paraguayo) y UN Comtrade (lo que cada "
                        "país compra de carne, según lo que declaran los que le venden), cálculo propio"},
-                   {"x-axis": {"log": True}, "y-axis": {"log": True}, "base-color": "#774d78", "show-color-key": False,
+                   {"x-axis": {"log": True}, "y-axis": {"log": True}, "base-color": "#a4546b", "show-color-key": False,
                     "fixed-size": 6, "size": "fixed", "opacity": 0.75, "outlines": True, "auto-labels": False,
                     "add-labels": ["Taiwán", "Rusia", "Israel", "Brasil", "Estados Unidos", "China", "Corea del Sur",
                                    "México", "Hong Kong", "Italia", "Países Bajos"],
@@ -1130,8 +1130,8 @@ def franja_precios(datos):
                        "number-format": "+0;-0;0", "number-append": " pp",
                        "source-name": "Secretaría General de la Comunidad Andina, circulares del Sistema Andino de Franjas de Precios",
                        "source-url": "https://www.comunidadandina.org/sistema-andino-de-franjas-de-precios-safp/"},
-                   {"labeling": "right", "custom-colors": {"Soja en grano": "#5e8f88", "Aceite de soja": "#8db2ac",
-                                                           "Maíz amarillo": "#774d78", "Arroz": "#e0a458"},
+                   {"labeling": "right", "custom-colors": {"Soja en grano": "#3c6e71", "Aceite de soja": "#8fb8ba",
+                                                           "Maíz amarillo": "#a4546b", "Arroz": "#e0a458"},
                     "lines": {k: {"width": "style1"} for k in nombres.values()}, "interpolation": "step-after",
                     "y-grid-format": "0", "tooltip-number-format": "+0", "x-tick-format": "YYYY"},
                    "Producto marcador de cada franja (los productos vinculados, como la torta de soja, el maní o el almidón de maíz, "
@@ -1152,7 +1152,7 @@ def mapa_gravedad(datos):
                       "Le vende": (g["PARAGUAY_LE_VENDE_USD"] / 1e6).round(1), "Esperable": (g["ESPERABLE_USD"] / 1e6).round(1),
                       "Veces": r.round(2)})
     guardar(w, "mapa_gravedad")
-    colores = dict(zip(cats, ["#4f3050", "#af8eb1", "#f1e3c4", "#8db2ac", "#2f6b62"]))
+    colores = dict(zip(cats, ["#6e2f42", "#d8a7b1", "#f2dde1", "#8fb8ba", "#284b63"]))
     n = w["Compara"].value_counts()
     return grafico("mapa_gravedad", "d3-maps-choropleth",
                    f"A {n.get('Menos de la mitad', 0) + n.get('No le compra nada', 0)} de {len(w)} países Paraguay les vende menos de la "

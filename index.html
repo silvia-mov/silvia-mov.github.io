@@ -36,18 +36,18 @@
 </script>
 <style>
 :root {
-  --bg: #fdfaf3; --panel: #ffffff; --text: #1d1a1c; --text2: #5c5459; --line: #e9e1d3;
-  --accent: #3f6b65; --link: #3f6b65; --tag: #e6dae7; --tagtext: #4f3050; --btn: #679891; --btntext: #08261f; --hero1: #b7d0cc; --hero2: #e6dae7; --pink: #774d78; --dash: #8db2ac;
+  --bg: #fcf9f9; --panel: #ffffff; --text: #3a3536; --text2: #615a5b; --line: #e8dfe0;
+  --accent: #a4546b; --link: #a4546b; --tag: #efe7e8; --tagtext: #284b63; --btn: #284b63; --btntext: #ffffff; --hero1: #f6f1f1; --hero2: #efe7e8; --pink: #284b63; --dash: #d8a7b1;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #161314; --panel: #201b1d; --text: #f5eef1; --text2: #bfb3b8; --line: #3a2f33;
-    --accent: #8db2ac; --link: #8db2ac; --tag: #3d2e40; --tagtext: #d9c6da; --btn: #679891; --btntext: #08261f; --hero1: #24403c; --hero2: #3a2a3b; --pink: #af8eb1; --dash: #3f6b65;
+    --bg: #1d1a1b; --panel: #282425; --text: #f6f1f1; --text2: #bdb4b5; --line: #3d3738;
+    --accent: #e0a3b0; --link: #e0a3b0; --tag: #3d3738; --tagtext: #f6f1f1; --btn: #5e9497; --btntext: #1d1a1b; --hero1: #252122; --hero2: #2d2829; --pink: #9bb4c9; --dash: #e0a3b0;
   }
 }
 :root[data-theme="dark"] {
-  --bg: #161314; --panel: #201b1d; --text: #f5eef1; --text2: #bfb3b8; --line: #3a2f33;
-  --accent: #8db2ac; --link: #8db2ac; --tag: #3d2e40; --tagtext: #d9c6da; --btn: #679891; --btntext: #08261f; --hero1: #24403c; --hero2: #3a2a3b; --pink: #af8eb1; --dash: #3f6b65;
+  --bg: #1d1a1b; --panel: #282425; --text: #f6f1f1; --text2: #bdb4b5; --line: #3d3738;
+  --accent: #e0a3b0; --link: #e0a3b0; --tag: #3d3738; --tagtext: #f6f1f1; --btn: #5e9497; --btntext: #1d1a1b; --hero1: #252122; --hero2: #2d2829; --pink: #9bb4c9; --dash: #e0a3b0;
 }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
@@ -93,12 +93,12 @@ footer { margin-top: 56px; padding: 28px 0 48px; border-top: 1px solid var(--lin
   .tw { overflow: visible; }
 }
 .contador[hidden] { display: none; }
-.contador { display: inline-block; margin: 12px 0 0; padding: 4px 12px; border-radius: 99px; background: var(--tag, #e6dae7); color: var(--tagtext, #4f3050); font-size: 13px; }
+.contador { display: inline-block; margin: 12px 0 0; padding: 4px 12px; border-radius: 99px; background: var(--tag, #efe7e8); color: var(--tagtext, #284b63); font-size: 13px; }
 .comentar { margin: 40px auto 0; max-width: 960px; padding: 0 16px; }
-.comentar .caja { border: 1.5px dashed #8db2ac; border-radius: 12px; padding: 18px 20px; }
+.comentar .caja { border: 1.5px dashed #d8a7b1; border-radius: 12px; padding: 18px 20px; }
 .comentar h2 { margin: 0 0 8px; }
 .comentar p { margin: 0 0 14px; }
-.comentar a.boton { display: inline-block; padding: 9px 16px; border-radius: 8px; background: #5e8f88; color: #08261f; font-weight: 600; text-decoration: none; }
+.comentar a.boton { display: inline-block; padding: 9px 16px; border-radius: 8px; background: #3c6e71; color: #fcf9f9; font-weight: 600; text-decoration: none; }
 @media print { .comentar { display: none !important; } }
 .aviso-top { background: var(--panel); border-bottom: 1px solid var(--line); color: var(--text2); font-size: 13.5px; text-align: center; padding: 7px 16px; }
 
@@ -108,7 +108,7 @@ h1, h2, h3, .kpi .v, .disp .v, .muestra .v { font-family: "Public Sans", system-
 /* Párrafos justificados, con separación en sílabas */
 p { text-align: justify; hyphens: auto; -webkit-hyphens: auto; }
 /* Revisión de diseño: contraste de botones, tamaño de toque y letra mínima */
-.boton { background: #679891 !important; }
+.boton { background: #3a3536 !important; }
 .todo, .flujo p { margin-left: auto; margin-right: auto; }
 small { font-size: max(12px, .75em); }
 @media (max-width: 700px) {
@@ -280,7 +280,7 @@ small { font-size: max(12px, .75em); }
   <div class="wrap">
     Proyectos independientes con datos públicos. Código en <a href="https://github.com/silvia-mov">github.com/silvia-mov</a>.
     <p id="contador" class="contador" hidden></p>
-    <div class="flag" style="margin-top:14px;text-align:center"><a href="https://info.flagcounter.com/vG9R"><picture><source media="(prefers-color-scheme: dark)" srcset="https://s05.flagcounter.com/count2/vG9R/bg_161314/txt_F5EEF1/border_3A2F33/columns_3/maxflags_15/viewers_0/labels_1/pageviews_1/flags_0/percent_0/"><img src="https://s05.flagcounter.com/count2/vG9R/bg_FDFAF3/txt_1D1A1C/border_E9E1D3/columns_3/maxflags_15/viewers_0/labels_1/pageviews_1/flags_0/percent_0/" alt="Visitas por país (Flag Counter)" loading="lazy" style="max-width:100%;height:auto;border:0"></picture></a></div>
+    <div class="flag" style="margin-top:14px;text-align:center"><a href="https://info.flagcounter.com/vG9R"><picture><source media="(prefers-color-scheme: dark)" srcset="https://s05.flagcounter.com/count2/vG9R/bg_161314/txt_F5EEF1/border_3A2F33/columns_3/maxflags_15/viewers_0/labels_1/pageviews_1/flags_0/percent_0/"><img src="https://s05.flagcounter.com/count2/vG9R/bg_FCF9F9/txt_3A3536/border_E8DFE0/columns_3/maxflags_15/viewers_0/labels_1/pageviews_1/flags_0/percent_0/" alt="Visitas por país (Flag Counter)" loading="lazy" style="max-width:100%;height:auto;border:0"></picture></a></div>
   </div>
 </footer>
 <!-- Contador de visitas sin cookies (GoatCounter) -->
