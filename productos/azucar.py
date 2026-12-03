@@ -170,6 +170,79 @@ def margen():
                    "otros 5%. La propuesta de USTR todavía no rige.")
 
 
+def leer(nombre):
+    return pd.read_csv(DATOS / f"{nombre}.csv", encoding="utf-8-sig", dtype={"Año": str, "Código": str})
+
+
+def arancel_efectivo():
+    g = leer("azucar_arancel_efectivo")
+    w = g[["Año", "Arancel / valor (%)"]].rename(columns={"Arancel / valor (%)": "Arancel pagado (% del valor)"})
+    return grafico("arancel_efectivo", "column-chart",
+                   "El arancel que pagó el azúcar paraguayo en EEUU pasó del 2% al 33% de su valor", w,
+                   {"intro": "Arancel calculado sobre el valor del azúcar que EEUU compró al Paraguay (HTS 1701), %.", "number-format": "0.0",
+                    "number-append": "%", **fuente("U.S. Census Bureau, International Trade API", "https://api.census.gov/data/timeseries/intltrade/imports/hs")},
+                   {"base-color": VERDE, "custom-colors": {"2025": ROSA, "2026*": ROSA}, "show-values": True,
+                    "valueLabels": {"show": "always", "format": "0.0"}, "value-label-format": "0.0", "grid-lines": "show", "y-grid-format": "0"},
+                   "* 2026: enero a septiembre. Es una estimación del Census y subestima lo pagado (algunas operaciones fuera de cuota "
+                   "figuran sin arancel calculado).", {"column-format": {"Año": {"type": "text"}}})
+
+
+def mensual():
+    g = leer("azucar_eeuu_mensual")
+    w = g.rename(columns={"Dentro de cuota (t)": "Dentro de cuota", "Fuera de cuota (t)": "Fuera de cuota"})
+    return grafico("mensual", "stacked-column-chart",
+                   "Desde septiembre de 2025, la mayor parte del azúcar entra pagando el arancel alto", w,
+                   {"intro": "Azúcar que EEUU importó del Paraguay cada mes, según la vía, toneladas.", "number-format": "0,0",
+                    "number-append": " t", **fuente("U.S. Census Bureau, International Trade API (HTS 10 dígitos)", "https://api.census.gov/data/timeseries/intltrade/imports/hs")},
+                   {"custom-colors": {"Dentro de cuota": VERDE, "Fuera de cuota": ROSA}, "show-color-key": True,
+                    "grid-lines": "show", "y-grid-format": "0,0", "tooltip-number-format": "0,0"},
+                   "Dentro de cuota: códigos 1701.xx.10 (cuota propia con CQE y cuota de azúcar especial). Fuera de cuota: 1701.xx.50. "
+                   "El año fiscal de EEUU empieza el 1 de octubre.", {"transpose": True, "column-format": {"Mes": {"type": "text"}}})
+
+
+def rendimiento():
+    g = leer("azucar_rendimiento_cana")
+    return grafico("rendimiento", "d3-lines",
+                   "Una hectárea de caña rinde en el Paraguay menos que en Brasil y Colombia", g,
+                   {"intro": "Rendimiento de la caña de azúcar, toneladas por hectárea.", "number-format": "0.0", "number-append": " t/ha",
+                    **fuente("FAOSTAT, cultivos y productos de ganadería (QCL)", "https://www.fao.org/faostat/es/#data")},
+                   {"custom-colors": {"Paraguay": VERDE, "Brasil": AZUL, "Colombia": ROSA, "Argentina": GRIS},
+                    "lines": {"Paraguay": {"width": "style2", "symbols": {"enabled": True, "on": "last", "style": "fill"}}},
+                    "labeling": "right", "label-colors": True, "label-margin": 90, "y-grid-format": "0", "tooltip-number-format": "0.0",
+                    "x-tick-format": "YYYY", "tooltip-x-format": "YYYY", "interpolation": "linear"},
+                   "Datos de los institutos nacionales y estimaciones de la FAO.")
+
+
+def mapa():
+    import requests as rq
+    g = leer("azucar_cana_por_distrito").rename(columns={"Código": "cod", "Hectáreas": "Hectareas"})
+    bm = rq.get(f"{API}/basemaps/paraguay-districts", headers=H, timeout=60).json()
+    geo = {x["properties"]["ADM2_PCODE"]: (x["properties"]["ADM2_ES"], x["properties"]["ADM1_ES"].title())
+           for x in bm["content"]["objects"]["regions"]["geometries"]}
+    d = g[g.cod.isin(geo)]
+    resto = pd.DataFrame([dict(cod=k, Departamento=v[1], Distrito=v[0], Fincas=0, Hectareas=0, Toneladas=0)
+                          for k, v in geo.items() if k not in set(g.cod)])
+    d = pd.concat([d, resto])
+    viz = {"basemap": "paraguay-districts", "map-key-attr": "ADM2_PCODE", "map-padding": 10, "zoomable": True,
+           "colorscale": {"enabled": True, "mode": "discrete", "stops": "custom", "customStops": [0, 1, 100, 500, 2000, 5000, 20000],
+                          "colors": [{"color": "#f2ece9", "position": 0}, {"color": "#b7d0cc", "position": 0.3},
+                                     {"color": "#5e8f88", "position": 0.6}, {"color": "#284b63", "position": 1}], "interpolation": "equidistant"},
+           "legends": {"color": {"enabled": True, "title": "Hectáreas de caña", "labels": "ranges", "orientation": "horizontal", "position": "above"}},
+           "tooltip": {"enabled": True, "sticky": True, "title": "{{ Distrito }} ({{ Departamento }})",
+                       "body": '{{ FORMAT(Hectareas, "0,0") }} ha de caña para la industria<br>{{ FORMAT(Fincas, "0,0") }} fincas · '
+                               '{{ FORMAT(Toneladas, "0,0") }} t de caña'}}
+    cid = grafico("mapa_cana", "d3-maps-choropleth", "La caña de azúcar se concentra en Guairá, Caaguazú y Cordillera", d,
+                  {"intro": "Superficie de caña de azúcar para uso industrial por distrito, hectáreas, 2022. Pasá el cursor (o tocá) "
+                            "un distrito para ver fincas y producción.",
+                   **fuente("MAG, VI Censo Agropecuario Nacional 2022, Volumen 3, cuadro 39", "https://geoportal.mag.gov.py")},
+                  viz, "Laurel (Canindeyú, 5.710 ha, 3 fincas) y otros distritos creados después del mapa base no aparecen en el "
+                       "mapa; sus datos están en la descarga. Total país: 9.658 fincas, 90.333 ha y 5,05 millones de t.",
+                  {"column-format": {"cod": {"type": "text"}}})
+    rq.patch(f"{API}/charts/{cid}", headers=H, json={"metadata": {"axes": {"keys": "cod", "values": "Hectareas"}}}, timeout=60).raise_for_status()
+    rq.post(f"{API}/charts/{cid}/publish", headers=H, timeout=120).raise_for_status()
+    return cid
+
+
 def tablas():
     guardar(X["T_destinos_2025"].assign(País=["Estados Unidos", "Suiza", "Alemania", "Canadá", "Países Bajos", "Francia", "Perú", "Bélgica"]),
             "azucar_destinos_2025")
@@ -185,3 +258,7 @@ if __name__ == "__main__":
     eeuu_por_via()
     participacion()
     margen()
+    arancel_efectivo()
+    mensual()
+    rendimiento()
+    mapa()
