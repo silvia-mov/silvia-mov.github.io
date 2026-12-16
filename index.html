@@ -174,7 +174,7 @@ small { font-size: max(12px, .75em); }
       <div class="body">
         <h3>Políticas industriales de los socios y exportaciones de Paraguay</h3>
         <p>¿Qué pasa con las exportaciones de un país pequeño cuando sus socios subsidian su propia producción? ¿Lo protege un acuerdo comercial? Réplica en Python y R de un estudio del Banco Mundial y aplicación a Paraguay, 2012–2022.</p>
-        <div class="tags"><span class="tag">Python</span><span class="tag">R</span><span class="tag">Stata</span><span class="tag">Econometría</span><span class="tag">Modelo de gravedad</span></div>
+        <div class="tags"><span class="tag">Python</span><span class="tag">R</span><span class="tag">Stata</span><span class="tag">Econometría</span><span class="tag">Datos de panel</span><span class="tag">Efectos fijos</span></div>
         <div class="links">
           <a class="btn primary" href="https://silvia-mov.github.io/paraguay-exports-industrial-policy/">Ver la página</a>
           <a class="btn" href="https://github.com/silvia-mov/paraguay-exports-industrial-policy">Código</a>
@@ -273,6 +273,17 @@ small { font-size: max(12px, .75em); }
 
 </main>
 
+<section class="comentar" id="aporte">
+  <div class="caja">
+    <h2>Ayudá a que Commun[ia] siga respondiendo</h2>
+    <p><a href="https://silvia-mov.github.io/normativa-mercosur/">Commun[ia]</a>, el asistente de normativa MERCOSUR, es gratis y sin publicidad, pero cada pregunta tiene un costo: varios agentes de inteligencia artificial leen las normas completas antes de responder. Ese gasto lo pago yo. Si te sirvió, podés hacer un <b>aporte voluntario</b> por transferencia bancaria: con <b>10.000 Gs</b> se responden unas <b>15 preguntas</b>, y cualquier monto ayuda.</p>
+    <p>Para ver el alias, completá la verificación (así los robots no lo recogen).</p>
+    <button type="button" class="boton" id="ver-alias" style="border:0;cursor:pointer;font:inherit;font-weight:600;padding:9px 16px;border-radius:8px;background:#3c6e71;color:#fcf9f9">Ver el alias para aportar</button>
+    <div id="captcha-aporte"></div>
+    <div id="alias-aporte"></div>
+  </div>
+</section>
+
 <section class="comentar" id="comentarios">
   <div class="caja">
     <h2>¿Una duda, un error o una sugerencia?</h2>
@@ -333,6 +344,29 @@ small { font-size: max(12px, .75em); }
     aplicar(nuevo);
   });
   document.body.appendChild(b);
+})();
+</script>
+<script>
+(function () {
+  var b = document.getElementById("ver-alias"); if (!b) return;
+  var sal = document.getElementById("alias-aporte");
+  function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
+  b.addEventListener("click", function () {
+    b.hidden = true;
+    function mostrar() {
+      window.turnstile.render("#captcha-aporte", { sitekey: "0x4AAAAAAGywyjoEtPe5bwlZ", language: "es", callback: function (token) {
+        fetch("https://communia-v2.silvia-mov.workers.dev", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ paso: "alias", token: token }) })
+          .then(function (r) { return r.json().then(function (j) { return [r.ok, j]; }); })
+          .then(function (x) { document.getElementById("captcha-aporte").hidden = true;
+            sal.innerHTML = x[0] ? '<p style="font-size:17px;border:1px dashed #d8a7b1;border-radius:8px;padding:8px 12px;margin-top:10px"><b>' + esc(x[1].alias) + '</b></p><p>¡Gracias por ayudar a que siga disponible!</p>' : '<p>' + esc(x[1].error || "No se pudo mostrar el alias.") + '</p>'; })
+          .catch(function () { sal.innerHTML = "<p>No se pudo mostrar el alias. Probá de nuevo en un rato.</p>"; });
+      } });
+    }
+    if (window.turnstile) return mostrar();
+    var sc = document.createElement("script");
+    sc.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"; sc.async = true; sc.onload = mostrar;
+    document.head.appendChild(sc);
+  });
 })();
 </script>
 </body>
