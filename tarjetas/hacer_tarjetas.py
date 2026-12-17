@@ -75,7 +75,8 @@ ILUS = {
 
 # Ilustraciones de Canva (elementos Pro): NO se versionan sueltas (licencia de Canva); solo se usan dentro de la tarjeta.
 # Carpeta local con los PNG: variable TARJETAS_ILUS (por defecto, tarjetas/ilustraciones, ignorada por git).
-ILUS_IMG = {"normativa": "commun_ia_700.png", "aduana": "aduana_camion_700.png"}
+ILUS_IMG = {"normativa": "commun_ia_700.png", "aduana": "aduana_camion_700.png",
+            "nomenclaturas": "nomenclaturas_700.png", "graficos": "graficos_700.png"}
 CARPETA_ILUS = Path(os.environ.get("TARJETAS_ILUS", Path(__file__).resolve().parent / "ilustraciones"))
 
 
