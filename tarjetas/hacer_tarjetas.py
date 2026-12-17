@@ -7,7 +7,9 @@ Escribe en <repo>/docs/img/<nombre>_light.png y _dark.png de cada repositorio. N
 import sys
 from pathlib import Path
 
+import base64
 import json
+import os
 import re
 import subprocess
 import tempfile
@@ -71,10 +73,23 @@ ILUS = {
       <circle cx="250" cy="208" r="7" fill="{V3}"/></svg>''',
 }
 
+# Ilustraciones de Canva (elementos Pro): NO se versionan sueltas (licencia de Canva); solo se usan dentro de la tarjeta.
+# Carpeta local con los PNG: variable TARJETAS_ILUS (por defecto, tarjetas/ilustraciones, ignorada por git).
+ILUS_IMG = {"normativa": "commun_ia_700.png", "aduana": "aduana_camion_700.png"}
+CARPETA_ILUS = Path(os.environ.get("TARJETAS_ILUS", Path(__file__).resolve().parent / "ilustraciones"))
+
+
+def ilustracion(clave):
+    if clave in ILUS_IMG and (CARPETA_ILUS / ILUS_IMG[clave]).exists():
+        b64 = base64.b64encode((CARPETA_ILUS / ILUS_IMG[clave]).read_bytes()).decode()
+        return f'<img src="data:image/png;base64,{b64}" alt="" style="width:330px;height:330px;object-fit:contain;display:block">'
+    return ILUS[clave]
+
+
 TARJ = [  # repositorio, archivo, etiqueta, título (con *resaltado*), subtítulo, ilustración
-    ("comercio-exterior-paraguay-dnit-mic", "tarjeta", "Comercio exterior · Paraguay", "¿Cuánto comercio usa *de verdad* cada acuerdo?",
+    ("comercio-exterior-paraguay-acuerdos", "tarjeta", "Comercio exterior · Paraguay", "¿Cuánto comercio usa *de verdad* cada acuerdo?",
      "Despachos de la DNIT y certificados de origen de la VUE, 2011–2026.", "comercio"),
-    ("comercio-exterior-paraguay-dnit-mic", "tarjeta_aduana", "Datos de aduana · Paraguay", "Cada despacho, *explicado* y para descargar",
+    ("comercio-exterior-paraguay-acuerdos", "tarjeta_aduana", "Datos de aduana · Paraguay", "Cada despacho, *explicado* y para descargar",
      "Regímenes, aranceles, Turismo de Compras y archivos por año.", "aduana"),
     ("paraguay-exports-industrial-policy", "tarjeta", "Tesis · políticas industriales", "¿Un acuerdo comercial *protege* a Paraguay?",
      "Subsidios de los socios y exportaciones paraguayas, 2012–2022.", "tesis"),
@@ -102,8 +117,8 @@ def html(et, tit, sub, ilus, k):
 <style>html,body{{margin:0}}body{{width:1200px;height:560px;background:linear-gradient(120deg,{k["g1"]},{k["g2"]});font-family:"Public Sans";display:flex;align-items:center;box-sizing:border-box;padding:0 70px}}
 .izq{{flex:1}}.pill{{display:inline-block;background:{k["pill"]};color:{k["pt"]};font-weight:700;font-size:21px;padding:8px 18px;border-radius:99px}}
 h1{{font-family:"Public Sans";font-weight:700;font-size:62px;line-height:1.08;color:{k["t"]};margin:22px 0 18px;max-width:640px;letter-spacing:-.5px}}em{{font-style:normal;color:{k["r"]}}}
-p{{font-size:24px;color:{k["s"]};margin:0;max-width:620px;line-height:1.35}}.der{{color:{k["t"]}}}.der svg{{width:330px;height:270px;display:block}}</style></head>
-<body><div class="izq"><span class="pill">{et}</span><h1>{tit}</h1><p>{sub}</p></div><div class="der">{ILUS[ilus]}</div></body></html>'''
+p{{font-size:24px;color:{k["s"]};margin:0;max-width:620px;line-height:1.35}}.der{{color:{k["t"]}}}.der svg{{width:330px;height:270px;display:block}}.der img{{filter:drop-shadow(0 0 0 transparent)}}</style></head>
+<body><div class="izq"><span class="pill">{et}</span><h1>{tit}</h1><p>{sub}</p></div><div class="der">{ilustracion(ilus)}</div></body></html>'''
 
 
 NODE = """const {chromium}=require('playwright');const fs=require('fs');(async()=>{const L=JSON.parse(fs.readFileSync(process.argv[2]));
@@ -116,7 +131,10 @@ def main(raiz):
     raiz = Path(raiz)
     tmp = Path(tempfile.mkdtemp())
     lista = []
+    solo = os.environ.get("TARJETAS_SOLO", "").split(",") if os.environ.get("TARJETAS_SOLO") else None
     for repo, nombre, et, tit, sub, il in TARJ:
+        if solo and il not in solo:
+            continue
         for modo, k in TEMAS.items():
             h = tmp / f"{repo}_{nombre}_{modo}.html"
             h.write_text(html(et, tit, sub, il, k), encoding="utf-8")
@@ -128,8 +146,8 @@ def main(raiz):
 
 
 # Miniaturas para compartir (og:image, 1280×640, versión clara): archivo de la tarjeta -> archivo de la miniatura
-MINI = {("comercio-exterior-paraguay-dnit-mic", "tarjeta"): "miniatura_index",
-        ("comercio-exterior-paraguay-dnit-mic", "tarjeta_aduana"): "miniatura_aduana",
+MINI = {("comercio-exterior-paraguay-acuerdos", "tarjeta"): "miniatura_index",
+        ("comercio-exterior-paraguay-acuerdos", "tarjeta_aduana"): "miniatura_aduana",
         ("paraguay-exports-industrial-policy", "tarjeta"): "miniatura_index",
         ("normativa-mercosur", "tarjeta"): "miniatura_index",
         ("nomenclaturas-y-correlaciones-del-mercosur", "tarjeta"): "miniatura_index",
@@ -140,13 +158,19 @@ def miniaturas(raiz):
     raiz = Path(raiz)
     tmp = Path(tempfile.mkdtemp())
     lista = []
+    solo = os.environ.get("TARJETAS_SOLO", "").split(",") if os.environ.get("TARJETAS_SOLO") else None
     for repo, nombre, et, tit, sub, il in TARJ:
-        if (repo, nombre) not in MINI:
+        if (repo, nombre) not in MINI or (solo and il not in solo):
             continue
         h = tmp / f"{repo}_{nombre}_mini.html"
         h.write_text(html(et, tit, sub, il, TEMAS["light"]).replace("width:1200px;height:560px", "width:1280px;height:640px")
                      .replace(".der svg{{width:330px;height:270px".replace("{{", "{"), ".der svg{width:360px;height:295px"), encoding="utf-8")
         lista.append([str(h), str(raiz / repo / "docs" / "img" / f"{MINI[(repo, nombre)]}.png")])
+    if solo:
+        (tmp / "lista.json").write_text(json.dumps(lista))
+        (tmp / "render.js").write_text(NODE.replace("width:1200,height:560", "width:1280,height:640"))
+        subprocess.run(["node", str(tmp / "render.js"), str(tmp / "lista.json")], check=True)
+        return
     # La página principal (portafolio)
     h = tmp / "principal_mini.html"
     h.write_text(html("Portafolio de datos abiertos", "Comercio exterior de Paraguay, *en datos abiertos*",
