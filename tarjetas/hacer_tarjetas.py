@@ -77,7 +77,7 @@ ILUS = {
 # Carpeta local con los PNG: variable TARJETAS_ILUS (por defecto, tarjetas/ilustraciones, ignorada por git).
 ILUS_IMG = {"normativa": "commun_ia_700.png", "aduana": "aduana_camion_700.png",
             "nomenclaturas": "nomenclaturas_700.png", "graficos": "graficos_700.png",
-            "listas": "listas_700.png"}
+            "listas": "listas_700.png", "textos": "textos_700.png"}
 CARPETA_ILUS = Path(os.environ.get("TARJETAS_ILUS", Path(__file__).resolve().parent / "ilustraciones"))
 
 
@@ -104,7 +104,7 @@ TARJ = [  # repositorio, archivo, etiqueta, título (con *resaltado*), subtítul
     ("silvia-mov.github.io", "tarjeta_graficos", "Gráficos interactivos · Paraguay", "El comercio exterior de Paraguay *en gráficos*",
      "A quién se le vende, con qué acuerdo y cuánto vale de verdad cada preferencia.", "graficos"),
     ("textos-acuerdos-paraguay", "tarjeta", "Acuerdos comerciales · Paraguay", "Cada acuerdo, *completo* y en un solo lugar",
-     "Textos, anexos y protocolos de la ALADI: ACE 35, 36, 58, 59 y 72.", "textos"),
+     "Textos, anexos y protocolos de los acuerdos de Paraguay con la ALADI, el MERCOSUR y otros socios.", "textos"),
 ]
 
 TEMAS = {"light": dict(g1="#F6F1F1", g2="#EFE7E8", t="#3A3536", r="#A4546B", s="#615a5b", pill="#fff", pt="#3A3536"),
