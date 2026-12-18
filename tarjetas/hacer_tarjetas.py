@@ -78,7 +78,8 @@ ILUS = {
 ILUS_IMG = {"normativa": "commun_ia_700.png", "aduana": "aduana_camion_700.png",
             "nomenclaturas": "nomenclaturas_700.png", "graficos": "graficos_700.png",
             "listas": "listas_700.png", "textos": "textos_700.png",
-            "comercio": "comercio_700.png", "tesis": "tesis_700.png"}
+            "comercio": "comercio_700.png", "tesis": "tesis_700.png",
+            "productos": "productos_700.png"}
 CARPETA_ILUS = Path(os.environ.get("TARJETAS_ILUS", Path(__file__).resolve().parent / "ilustraciones"))
 
 
@@ -106,6 +107,8 @@ TARJ = [  # repositorio, archivo, etiqueta, título (con *resaltado*), subtítul
      "A quién se le vende, con qué acuerdo y cuánto vale de verdad cada preferencia.", "graficos"),
     ("textos-acuerdos-paraguay", "tarjeta", "Acuerdos comerciales · Paraguay", "Cada acuerdo, *completo* y en un solo lugar",
      "Textos, anexos y protocolos de los acuerdos de Paraguay con la ALADI, el MERCOSUR y otros socios.", "textos"),
+    ("productos-estrella-paraguay", "tarjeta", "Productos estrella · Paraguay", "Del campo paraguayo *al mundo*",
+     "Primero, el azúcar orgánica: caña, exportaciones, cuota y aranceles.", "productos"),
 ]
 
 TEMAS = {"light": dict(g1="#F6F1F1", g2="#EFE7E8", t="#3A3536", r="#A4546B", s="#615a5b", pill="#fff", pt="#3A3536"),
@@ -141,7 +144,7 @@ def main(raiz):
         for modo, k in TEMAS.items():
             h = tmp / f"{repo}_{nombre}_{modo}.html"
             h.write_text(html(et, tit, sub, il, k), encoding="utf-8")
-            carpeta = raiz / repo / "img" if repo == "silvia-mov.github.io" else raiz / repo / "docs" / "img"
+            carpeta = raiz / repo / "img" if repo in ("silvia-mov.github.io", "productos-estrella-paraguay") else raiz / repo / "docs" / "img"
             lista.append([str(h), str(carpeta / f"{nombre}_{modo}.png")])
     (tmp / "lista.json").write_text(json.dumps(lista))
     (tmp / "render.js").write_text(NODE)
