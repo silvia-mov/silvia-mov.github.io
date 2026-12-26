@@ -22,3 +22,13 @@ Página principal del portafolio: **[silvia-mov.github.io](https://silvia-mov.gi
 
 Proyecto independiente de datos abiertos, elaborado con datos públicos. No representa ni cuenta con el respaldo de
 ninguna institución ni gobierno.
+
+## Buscador de todo el sitio
+
+`buscador/buscador.js` agrega el botón «Buscar en el sitio» en todas las páginas. Busca en `buscador/indice.json`,
+que tiene el texto visible de cada sección de todas las páginas. Cuando cambia el texto de una página, se vuelve a armar
+el índice con los repositorios bajados en una misma carpeta:
+
+```bash
+python buscador/armar_indice.py <carpeta con los repositorios> buscador/indice.json
+```
