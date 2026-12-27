@@ -15,6 +15,41 @@ import pandas as pd
 import pycountry
 import requests
 
+
+# Desde el 26/12/2026 los Excel anuales de la DNIT tienen columnas limpias (PAIS_PROC_DESTINO, FOB_USD...).
+# Esta función los lee con los nombres de antes, para que este programa siga igual. El país vuelve como «CO - COLOMBIA».
+_DNIT_NUEVO = {"AÑO": "ANIO", "MEDIO TRANSPORTE": "MEDIO_TRANSPORTE", "UNIDAD MEDIDA ESTADISTICA": "UNIDAD_ESTADISTICA",
+               "CANTIDAD ESTADISTICA": "CANTIDAD_ESTADISTICA", "KILO NETO": "KILO_NETO", "FOB DOLAR": "FOB_USD",
+               "FLETE DOLAR": "FLETE_USD", "SEGURO DOLAR": "SEGURO_USD", "IMPONIBLE DOLAR": "IMPONIBLE_USD",
+               "IMPONIBLE GS": "IMPONIBLE_GS", "DERECHO": "DERECHO_GS", "ISC": "ISC_GS", "SERVICIO": "SERVICIO_GS",
+               "RENTA": "RENTA_GS", "IVA": "IVA_GS", "OTROS": "OTROS_GS", "PAIS ORIGEN": "PAIS_ORIGEN",
+               "PAIS PROCEDENCIA/DESTINO": "PAIS_PROC_DESTINO", "DESC CAPITULO": "DESC_CAPITULO",
+               "DESC PARTIDA": "DESC_PARTIDA", "DESC POSICION": "DESC_POSICION"}
+_DNIT_VIEJO = {v: k for k, v in _DNIT_NUEVO.items()}
+
+
+def leer_dnit_anual(ruta, sheet_name="Datos", usecols=None, **kw):
+    import pandas as pd
+    kw.setdefault("engine", "calamine")
+    if sheet_name is None:
+        return {k: v.rename(columns=_DNIT_VIEJO) for k, v in pd.read_excel(ruta, sheet_name=None, **kw).items()}
+    cab = pd.read_excel(ruta, sheet_name=sheet_name, nrows=0, engine=kw["engine"]).columns
+    if "PAIS_PROC_DESTINO" not in cab:          # archivo con el formato anterior
+        return pd.read_excel(ruta, sheet_name=sheet_name, usecols=usecols, **kw)
+    uc = None
+    if usecols is not None:
+        uc = []
+        for c in usecols:
+            n = _DNIT_NUEVO.get(c, c)
+            uc += [n] + (["COD_" + n] if n in ("PAIS_ORIGEN", "PAIS_PROC_DESTINO") else [])
+    kw.pop("keep_default_na", None); kw.pop("na_values", None)
+    d = pd.read_excel(ruta, sheet_name=sheet_name, usecols=uc, keep_default_na=False, na_values=[""], **kw)
+    for n in ("PAIS_ORIGEN", "PAIS_PROC_DESTINO"):
+        if n in d and "COD_" + n in d:
+            cod = d.pop("COD_" + n).fillna("").astype(str)
+            d[n] = (cod + " - " + d[n].fillna("").astype(str)).where(cod != "", d[n])
+    return d.rename(columns=_DNIT_VIEJO)
+
 RAIZ = Path(__file__).resolve().parent
 SALIDA = RAIZ / "graficos" / "datos"
 IDS = RAIZ / "graficos" / "datawrapper_ids.json"
@@ -129,7 +164,7 @@ def sobre_la_mesa(datos):
     from ahorro_arancelario import AEC, MERCOSUR, ncm, pais   # noqa: E402
     filas = []
     for a in range(2011, 2026):
-        e = pd.read_excel(raiz / "salidas" / "dnit_anual" / f"DNIT_{a}_exportacion.xlsx", sheet_name="Datos", engine="calamine",
+        e = leer_dnit_anual(raiz / "salidas" / "dnit_anual" / f"DNIT_{a}_exportacion.xlsx", sheet_name="Datos", engine="calamine",
                           usecols=["SE_CUENTA", "PAIS ORIGEN", "PAIS PROCEDENCIA/DESTINO", "POSICION", "ACUERDO", "FOB DOLAR"])
         e = e[(e["SE_CUENTA"] == "SI") & pais(e["PAIS ORIGEN"]).eq("PARAGUAY") & pais(e["PAIS PROCEDENCIA/DESTINO"]).isin(MERCOSUR)].copy()
         aec = AEC[AEC["ANIO"] == min(a, AEC["ANIO"].max())].set_index("NCM")["AEC"]
@@ -295,7 +330,7 @@ def aranceles_por_sector(datos):
         t["SEC"] = t["SA_6_DIGITOS"].str[:2].astype(int).map(seccion)
         filas[nombre] = t.groupby("SEC")["NMF"].mean()
     w = pd.DataFrame(filas)
-    x = pd.concat([pd.read_excel(raiz / "salidas" / "dnit_anual" / f"DNIT_{a}_exportacion.xlsx", sheet_name="Datos", engine="calamine",
+    x = pd.concat([leer_dnit_anual(raiz / "salidas" / "dnit_anual" / f"DNIT_{a}_exportacion.xlsx", sheet_name="Datos", engine="calamine",
                                  usecols=["SE_CUENTA", "PAIS ORIGEN", "PAIS PROCEDENCIA/DESTINO", "POSICION", "FOB DOLAR"]) for a in (2023, 2024, 2025)])
     x = x[(x["SE_CUENTA"] == "SI") & x["PAIS ORIGEN"].isin(["PARAGUAY", "PY - PARAGUAY"])
           & x["PAIS PROCEDENCIA/DESTINO"].str.replace(r"^[A-Z]{2} - ", "", regex=True).isin([c for *_, c in SOCIOS5])]
@@ -373,7 +408,7 @@ SOCIOS_ARANCEL = [("CHILE", "Chile", "chile", "ace35"), ("BOLIVIA", "Bolivia", "
 
 
 def exportaciones_dnit(anios, cols=("AÑO", "SE_CUENTA", "PAIS ORIGEN", "PAIS PROCEDENCIA/DESTINO", "POSICION", "ACUERDO", "FOB DOLAR")):
-    x = pd.concat([pd.read_excel(DNIT / f"DNIT_{a}_exportacion.xlsx", usecols=list(cols), engine="calamine") for a in anios])
+    x = pd.concat([leer_dnit_anual(DNIT / f"DNIT_{a}_exportacion.xlsx", usecols=list(cols), engine="calamine") for a in anios])
     x = x[(x["SE_CUENTA"] == "SI") & x["PAIS ORIGEN"].isin(["PARAGUAY", "PY - PARAGUAY"])].copy()   # solo mercadería paraguaya
     x["PAIS"] = x["PAIS PROCEDENCIA/DESTINO"].str.replace(r"^[A-Z]{2} - ", "", regex=True)
     x["SA6"] = x["POSICION"].str.replace(".", "", regex=False).str[:6]
@@ -519,7 +554,7 @@ def nombre_iso2(c):
 
 
 def importaciones_dnit(anios):
-    x = pd.concat([pd.read_excel(DNIT / f"DNIT_{a}_importacion.xlsx", engine="calamine",
+    x = pd.concat([leer_dnit_anual(DNIT / f"DNIT_{a}_importacion.xlsx", engine="calamine",
                                  usecols=["AÑO", "SE_CUENTA", "PAIS ORIGEN", "POSICION", "KILO NETO", "FOB DOLAR"]) for a in anios])
     x = x[x["SE_CUENTA"] == "SI"].copy()
     x["SA6"] = x["POSICION"].str.replace(".", "", regex=False).str[:6]
