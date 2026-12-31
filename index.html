@@ -60,7 +60,7 @@ h1 { font-size: clamp(30px, 5vw, 44px); line-height: 1.15; margin: 0 0 14px; let
 h2 { font-size: 24px; margin: 44px 0 16px; }
 .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; }
-.card img { width: 100%; height: 190px; object-fit: cover; object-position: center; display: block; border-bottom: 1px solid var(--line); background: #fff; }
+.card img { width: 100%; height: auto; aspect-ratio: 1200 / 560; object-fit: cover; object-position: center; display: block; border-bottom: 1px solid var(--line); background: #fff; }
 .card .body { padding: 18px; display: flex; flex-direction: column; flex: 1; }
 .card h3 { font-size: 19px; line-height: 1.3; margin: 0 0 8px; }
 .card p { color: var(--text2); margin: 0 0 14px; font-size: 15.5px; }
@@ -143,8 +143,8 @@ small { font-size: max(12px, .75em); }
       </picture>
       <div class="body">
         <h3>Datos de aduana de Paraguay, explicados</h3>
-        <p>Cómo leer los despachos de la DNIT: regímenes y zonas francas, por qué se pagó o no arancel, Turismo de Compras y alertas de peso. Con los archivos de cada año para descargar.</p>
-        <div class="tags"><span class="tag">Aduana</span><span class="tag">Aranceles</span><span class="tag">Datos abiertos</span><span class="tag">Excel</span></div>
+        <p>Los datos de la DNIT (2004–2026), el BCP y la VUE por año, en Excel y CSV, y cómo leerlos: regímenes y zonas francas, por qué se pagó o no arancel, Turismo de Compras y alertas de peso.</p>
+        <div class="tags"><span class="tag">Aduana</span><span class="tag">DNIT</span><span class="tag">BCP</span><span class="tag">VUE</span><span class="tag">Excel</span></div>
         <div class="links">
           <a class="btn primary" href="https://silvia-mov.github.io/comercio-exterior-paraguay-acuerdos/aduana.html">Ver la página</a>
           <a class="btn" href="https://github.com/silvia-mov/dnit-datos-anuales">Datos</a>
@@ -158,7 +158,7 @@ small { font-size: max(12px, .75em); }
       </picture>
       <div class="body">
         <h3>Comercio exterior de Paraguay por acuerdo comercial</h3>
-        <p>Cuánto exporta e importa Paraguay usando efectivamente cada acuerdo comercial, con los despachos aduaneros públicos de la DNIT, y el cruce con los certificados de origen de la VUE, de 2011 a 2026.</p>
+        <p>Cuánto exporta e importa Paraguay declarando cada acuerdo comercial, de 2011 a 2026: un buscador por país y año, y resultados por socio, acuerdo y producto. Despachos de la DNIT comparados con la VUE, el BCP y UN Comtrade.</p>
         <div class="tags"><span class="tag">Python</span><span class="tag">R</span><span class="tag">Datos abiertos</span><span class="tag">MERCOSUR</span><span class="tag">ALADI</span></div>
         <div class="links">
           <a class="btn primary" href="https://silvia-mov.github.io/comercio-exterior-paraguay-acuerdos/">Ver la página</a>
@@ -173,7 +173,7 @@ small { font-size: max(12px, .75em); }
       </picture>
       <div class="body">
         <h3>Políticas industriales de los socios y exportaciones de Paraguay</h3>
-        <p>¿Qué pasa con las exportaciones de un país pequeño cuando sus socios subsidian su propia producción? ¿Lo protege un acuerdo comercial? Réplica en Python y R de un estudio del Banco Mundial y aplicación a Paraguay, 2012–2022.</p>
+        <p>¿Qué pasa con las exportaciones de un país pequeño cuando sus socios subsidian su propia producción? ¿Lo protege un acuerdo comercial? Réplica en Python y R de un estudio del Banco Mundial, aplicación a Paraguay 2012–2022 y un simulador para probar escenarios.</p>
         <div class="tags"><span class="tag">Python</span><span class="tag">R</span><span class="tag">Stata</span><span class="tag">Econometría</span><span class="tag">Datos de panel</span><span class="tag">Efectos fijos</span></div>
         <div class="links">
           <a class="btn primary" href="https://silvia-mov.github.io/paraguay-exports-industrial-policy/">Ver la página</a>
@@ -188,7 +188,7 @@ small { font-size: max(12px, .75em); }
       </picture>
       <div class="body">
         <h3>Consultas sobre normas del MERCOSUR</h3>
-        <p>Las normas del MERCOSUR de 1991 a 2026 en texto: 1.130 decisiones del Consejo del Mercado Común, 2.181 resoluciones del Grupo Mercado Común y 1.933 directivas de la Comisión de Comercio, con un buscador y un asistente que responde solo con el texto de las normas y cita la fuente.</p>
+        <p>Las normas del MERCOSUR de 1991 a 2026 en texto: 1.139 decisiones del Consejo del Mercado Común, 2.197 resoluciones del Grupo Mercado Común y 1.955 directivas de la Comisión de Comercio, con un buscador y un asistente que responde solo con el texto de las normas y cita la fuente.</p>
         <div class="tags"><span class="tag">MERCOSUR</span><span class="tag">Normativa</span><span class="tag">IA</span><span class="tag">Python</span></div>
         <div class="links">
           <a class="btn primary" href="https://silvia-mov.github.io/normativa-mercosur/">Ver la página</a>
@@ -203,8 +203,8 @@ small { font-size: max(12px, .75em); }
       </picture>
       <div class="body">
         <h3>Nomenclatura Común del MERCOSUR: versiones y correlaciones</h3>
-        <p>¿A qué código de hoy corresponde un código NCM de otro año? Un buscador con las 63 versiones de la NCM de 2002 a 2026 y sus tablas de correlación, encadenadas versión por versión y controladas contra el sistema oficial.</p>
-        <div class="tags"><span class="tag">Python</span><span class="tag">NCM</span><span class="tag">Sistema Armonizado</span><span class="tag">Datos abiertos</span></div>
+        <p>¿A qué código de hoy corresponde un código NCM de otro año? Un buscador con las 63 versiones de la NCM de 2002 a 2026 y sus tablas de correlación, encadenadas versión por versión y controladas contra el sistema oficial. También traduce muchos códigos a la vez y los códigos NALADISA.</p>
+        <div class="tags"><span class="tag">NCM</span><span class="tag">NALADISA</span><span class="tag">Sistema Armonizado</span><span class="tag">Python</span></div>
         <div class="links">
           <a class="btn primary" href="https://silvia-mov.github.io/nomenclaturas-y-correlaciones-del-mercosur/">Ver la página</a>
           <a class="btn" href="https://github.com/silvia-mov/nomenclaturas-y-correlaciones-del-mercosur">Código</a>
@@ -233,8 +233,8 @@ small { font-size: max(12px, .75em); }
       </picture>
       <div class="body">
         <h3>Textos de los acuerdos comerciales de Paraguay</h3>
-        <p>Los acuerdos de Paraguay en la ALADI (ACE 72, 35, 58, 36 y 59) completos y en un solo lugar: texto, anexos y protocolos pasados a texto, con buscadores, preferencias producto por producto y lo que tiene de especial para Paraguay.</p>
-        <div class="tags"><span class="tag">ALADI</span><span class="tag">Acuerdos comerciales</span><span class="tag">OCR</span><span class="tag">Python</span></div>
+        <p>Los 26 acuerdos comerciales de Paraguay completos y en un solo lugar: los de la ALADI, los del MERCOSUR con la Unión Europea, Singapur, Israel, Egipto, India y otros socios, y Paraguay–Taiwán. Texto, anexos y listas pasados a texto, con buscadores y preferencias producto por producto.</p>
+        <div class="tags"><span class="tag">Acuerdos comerciales</span><span class="tag">ALADI</span><span class="tag">MERCOSUR</span><span class="tag">OCR</span><span class="tag">Python</span></div>
         <div class="links">
           <a class="btn primary" href="https://silvia-mov.github.io/textos-acuerdos-paraguay/">Ver la página</a>
           <a class="btn" href="https://github.com/silvia-mov/textos-acuerdos-paraguay">Código</a>
